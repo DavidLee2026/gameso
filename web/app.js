@@ -1280,7 +1280,7 @@ function flashAiBanner(text) {
   setTimeout(() => banner.classList.remove("flash"), 380);
 }
 
-const TUNE_CACHE_KEY = "gameso_tune_cache_v2";
+const TUNE_CACHE_KEY = "gameso_tune_cache_v3";
 const TUNE_CACHE_LIMIT = 80;
 const tuneCache = new Map();
 let tuneAbort = null;
@@ -1403,8 +1403,15 @@ function acceptRemoteAction(action) {
 function applyRemoteTune(text, remote) {
   document.getElementById("aiPromptInput").value = text;
   syncAiClear();
-  const acceptedAction = acceptRemoteAction(remote.action);
-  const blockedSwitch = Boolean(remote.action) && !acceptedAction;
+  const localAction = detectLocalAction(text);
+  const requestedAction = remote.action;
+  // 只有输入明确命中该动作的关键词，或模型只是返回当前动作时，才允许切换。
+  // 这样模型把「普通攻击」误判成 UI、或把金属声判成金币时，都不会把当前动作切走。
+  const actionAllowed = Boolean(requestedAction)
+    && (requestedAction === state.selectedEventId || requestedAction === localAction);
+  const acceptedAction = actionAllowed ? acceptRemoteAction(requestedAction) : null;
+  const blockedSwitch = Boolean(requestedAction) && !acceptedAction;
+  const physicalCoinBlocked = blockedSwitch && requestedAction === "coin" && PHYSICAL_ACTIONS.has(state.selectedEventId);
   const switched = switchActionForTuning(acceptedAction);
   state.mod = { pitch: remote.pitch, grit: remote.grit, len: remote.length };
   syncSliders();
@@ -1413,11 +1420,13 @@ function applyRemoteTune(text, remote) {
     renderVibeChips(remote.suggestions);
   }
   const targetLabel = findEvent(state.selectedEventId).ev.label;
-  flashAiBanner(blockedSwitch
+  flashAiBanner(physicalCoinBlocked
     ? `✦ 已保留「${targetLabel}」的金属底子，只精调参数，不换动作`
-    : switched
-      ? `✦ 已切到「${targetLabel}」并精调：${remote.reply || "三个滑块已按描述调整"}`
-      : `✦ AI 精调「${text}」：${remote.reply || "三个滑块已按描述调整"}`);
+    : blockedSwitch
+      ? `✦ 已保留当前动作「${targetLabel}」，只精调参数，不换动作`
+      : switched
+        ? `✦ 已切到「${targetLabel}」并精调：${remote.reply || "三个滑块已按描述调整"}`
+        : `✦ AI 精调「${text}」：${remote.reply || "三个滑块已按描述调整"}`);
   synthesizeAndPlay({
     step1: `策划 Agent：语义拆解「${text}」→ 声学特征矩阵`,
     step2: `合成 Agent：Pitch ${remote.pitch}x / Grit ${remote.grit}% / Len ${remote.length}x`
@@ -1807,12 +1816,20 @@ if (aiClearEl) {
 }
 syncAiClear();
 
-document.getElementById("aiApplyBtn").onclick = () => {
+function handleAiApply() {
   const input = document.getElementById("aiPromptInput");
-  applyAiIntent(input.value.trim() || "重剑破甲");
-};
+  const text = input.value.trim();
+  if (!text) {
+    flashAiBanner("✦ 先输入一句听感，例如「重剑破甲」或「赛博激光剑」");
+    input.focus();
+    return;
+  }
+  applyAiIntent(text);
+}
+
+document.getElementById("aiApplyBtn").onclick = handleAiApply;
 document.getElementById("aiPromptInput").onkeydown = e => {
-  if (e.key === "Enter") applyAiIntent(e.target.value.trim() || "重剑破甲");
+  if (e.key === "Enter") handleAiApply();
 };
 renderVibeChips(findEvent(state.selectedEventId).ev.vibes);
 
