@@ -1633,8 +1633,17 @@ document.querySelectorAll("#bitGroup .seg-btn").forEach(btn => {
   };
 });
 
+/* 接口地址跟随页面所在路径，部署到子路径（如 /gameso/）时不用改代码。
+   根目录访问时 base 为空，子路径访问时取到 "/gameso"。 */
+const API_BASE_PATH = (() => {
+  const path = location.pathname || "/";
+  const trimmed = path.replace(/\/[^/]*$/, "");
+  return trimmed === "/" ? "" : trimmed;
+})();
 const PAY_API_BASE = window.GAMESO_PAY_API
-  || ((location.protocol === "http:" || location.protocol === "https:") ? location.origin : "http://127.0.0.1:8787");
+  || ((location.protocol === "http:" || location.protocol === "https:")
+    ? location.origin + API_BASE_PATH
+    : "http://127.0.0.1:8787");
 
 let payPollTimer = null;
 
