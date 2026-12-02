@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gameso 游声 · PIXEL SFX STUDIO</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<div class="app">
+  <!-- ==================== HEADER (去除了 0/12 强制凑满的压迫感) ==================== -->
+  <header class="app-header">
+    <div class="brand-group">
+      <div class="brand-logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="currentColor">
+          <rect x="3" y="8" width="4" height="10"/><rect x="10" y="4" width="4" height="16"/><rect x="17" y="7" width="4" height="11"/>
+        </svg>
+      </div>
+      <div class="brand-title">
+        Gameso 游声
+        <span class="brand-sub">PIXEL SFX STUDIO</span>
+      </div>
+    </div>
+
+    <div class="mode-tabs">
+      <button class="mode-tab active">动作音效 SFX</button>
+      <button class="mode-tab disabled">场景配乐 BGM <span class="tag-soon">即将上线</span></button>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn btn-ai" id="batchAgentBtn">✨ 一键选用全部 16 个</button>
+      <button class="btn btn-primary" id="openExportBtn" title="6 条以内免费导出；6 条及以上 ¥9.9 一次买断，买断后同一浏览器不再收费">导出音效包</button>
+    </div>
+  </header>
+
+  <!-- ==================== EQUAL-HEIGHT WORKSPACE ==================== -->
+  <main class="workspace">
+
+    <!-- LEFT (288 x 564): 12 核心动作一屏全览，无多余搜索框 -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">游戏动作库</div>
+        <span class="section-tip">点选即出新声</span>
+      </div>
+
+      <div class="event-scroll" id="eventTree"></div>
+
+      <div class="left-footer-tip">
+        <span>已选用标绿 · 点 × 取消</span>
+        <span id="leftHintText">按需选用 · 不限数量</span>
+        <button type="button" class="clear-all-btn" id="clearAllBtn">清空全部</button>
+      </div>
+    </section>
+
+    <!-- CENTER (496 x 564): 16-bit 舞台 + 锁死波形示波器 -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="stage-headline">
+          <span class="stage-event-name" id="currentEventTitle">普通攻击</span>
+          <span id="bindStatusBadge" class="status-pill draft">试听变体 #1</span>
+        </div>
+      </div>
+
+      <div class="stage-frame" id="stageWrapper" title="点击舞台切换新变体演示">
+        <canvas id="gameCanvas" width="464" height="256"></canvas>
+        <div class="stage-hud">
+          <div class="hud-chip">
+            <span>HP</span>
+            <div class="hud-bar"><div class="hud-fill-hp" id="hudHpBar"></div></div>
+            <span id="hudHpText">100</span>
+          </div>
+          <div class="hud-chip">
+            <span>MP</span>
+            <div class="hud-bar"><div class="hud-fill-mp"></div></div>
+            <span>80%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage-toolbar">
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-primary btn-sm" id="replaySameBtn">▶ 重听当前声</button>
+          <button class="btn btn-secondary btn-sm" id="rerollActionBtn">🎲 换一条</button>
+        </div>
+        <span class="section-tip">重听锁定当前波形与音色</span>
+      </div>
+
+      <!-- 精简示波器：只显示核心工程遥测 + 真实锁定波形 -->
+      <div class="scope-box">
+        <div class="scope-top">
+          <span class="scope-title">OSCILLOSCOPE</span>
+          <div class="scope-telemetry">
+            <span>Size: <strong id="telSize">18kB</strong></span>
+            <span>Samples: <strong id="telSamples">9240</strong></span>
+            <span>Clipped: <strong id="telClipped" class="telemetry-ok">0</strong></span>
+          </div>
+        </div>
+        <canvas id="waveformCanvas" width="436" height="86" title="点击波形原样重听"></canvas>
+        <div class="scope-bottom">
+          <span id="scopeMetaText">0.21s · 44.1kHz 16-bit</span>
+          <span id="scopeSeedText" class="seed-copy" title="点击复制 Seed">Seed #4092</span>
+          <button class="scope-dl-btn" id="downloadSingleWavBtn">⬇ 单条 WAV（免费）</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT (336 x 564): AI 导演 + 实时解析提示 + 3 旋钮 + Multi-Agent -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">AI 声音导演</div>
+        <span class="section-tip">自然语言调音</span>
+      </div>
+
+      <div class="ai-box">
+        <div class="ai-row">
+          <div class="ai-input-wrap">
+            <input type="text" class="ai-input" id="aiPromptInput" placeholder="输入听感，如：重剑破甲、清脆金币...">
+            <button type="button" class="ai-clear" id="aiClearBtn" aria-label="清空输入" title="清空输入" hidden>×</button>
+          </div>
+          <button class="btn btn-primary btn-sm" id="aiApplyBtn">调音</button>
+        </div>
+        <div class="vibe-chips" id="vibeChips"></div>
+        <div class="ai-parse-banner" id="aiParseBanner">
+          ✦ 当前默认配方：步进噪波 + 下坠方波（可输入「重剑破甲」体验语义重构）
+        </div>
+      </div>
+
+      <div class="knob-section">
+        <div>
+          <div class="knob-row">
+            <span class="knob-name">音高重心 Pitch</span>
+            <span class="knob-val" id="valPitch">1.00x</span>
+          </div>
+          <input type="range" id="sliderPitch" min="0.55" max="1.65" step="0.05" value="1.00">
+        </div>
+
+        <div>
+          <div class="knob-row">
+            <span class="knob-name">颗粒与厚度 Grit & Crunch</span>
+            <span class="knob-val" id="valGrit">60%</span>
+          </div>
+          <input type="range" id="sliderGrit" min="0" max="100" step="5" value="60">
+        </div>
+
+        <div>
+          <div class="knob-row">
+            <span class="knob-name">时长衰减 Length</span>
+            <span class="knob-val" id="valLen">1.00x</span>
+          </div>
+          <input type="range" id="sliderLen" min="0.50" max="1.70" step="0.05" value="1.00">
+        </div>
+      </div>
+
+      <div class="agent-log" id="agentLog">
+        <div class="agent-log-head">
+          <span>Multi-Agent 协同质检</span>
+          <span class="agent-status">● 全部通过</span>
+        </div>
+        <div class="agent-lines">
+          <div class="agent-line"><span class="agent-dot"></span><span id="agentStep1">策划 Agent：加载「普通攻击」声学语法边界</span></div>
+          <div class="agent-line"><span class="agent-dot"></span><span id="agentStep2">合成 Agent：确定性种子渲染 PCM 波形</span></div>
+          <div class="agent-line"><span class="agent-dot"></span><span id="agentStep3">质检 Agent：实测 0 削波失真，响度达标</span></div>
+        </div>
+      </div>
+
+      <div class="bind-footer">
+        <button class="btn btn-bind btn-full" id="bindEventBtn">
+          ✓ 选用当前音效
+        </button>
+        <button type="button" class="unbind-link" id="unbindEventBtn" hidden>取消选用这一条</button>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    <span>BY <strong>David Lee</strong></span>
+    <span class="footer-sep">·</span>
+    <span>Gameso 游声 © 2026 PIXEL SFX STUDIO</span>
+    <span class="footer-sep">·</span>
+    <span>音效由程序化引擎现场合成，导出包按 CC0 1.0 授权</span>
+  </footer>
+</div>
+
+<!-- ==================== EXPORT MODAL ==================== -->
+<div class="modal-backdrop" id="exportModal">
+  <div class="modal-card">
+    <div class="modal-title">导出音乐组合包</div>
+    <div class="modal-desc" id="exportSummary"></div>
+    <div class="modal-note">单条 WAV 免费下载；¥9.9 一次买断工程化打包，含 mapping.json、GamesoAudio.cs 与 CC0 授权书。</div>
+
+    <div class="export-spec-box">
+      <div class="spec-row">
+        <span>采样率 Sample Rate</span>
+        <div class="seg-group" id="rateGroup">
+          <button class="seg-btn active" data-rate="44100">44k</button>
+          <button class="seg-btn" data-rate="22050">22k</button>
+          <button class="seg-btn" data-rate="11025">11k</button>
+          <button class="seg-btn" data-rate="8000">8k</button>
+        </div>
+      </div>
+      <div class="spec-row">
+        <span>位深 Sample Size</span>
+        <div class="seg-group" id="bitGroup">
+          <button class="seg-btn active" data-bit="16">16-bit 高清</button>
+          <button class="seg-btn" data-bit="8">8-bit 复古极小包</button>
+        </div>
+      </div>
+      <div class="spec-summary-bar">
+        <span>预估总包体：<strong id="estTotalKb">18.4 kB</strong></span>
+        <span>适用：<strong id="estUseCase">Unity / Godot / 桌面端</strong></span>
+      </div>
+    </div>
+
+    <div class="zip-preview" id="exportCodePreview"></div>
+
+    <div class="pay-panel" id="payPanel">
+      <div class="pay-qr-box">
+        <img class="pay-qr" id="payQr" alt="支付宝扫码付款" style="display:none;">
+      </div>
+      <div class="pay-info">
+        <div class="pay-status" id="payStatus"></div>
+        <div class="pay-actions">
+          <a class="btn btn-primary" id="payLinkBtn" target="_blank" rel="noopener" style="display:none;">去支付宝付款</a>
+          <button class="btn btn-secondary" id="recheckBtn" style="display:none;">我已支付，重新检查</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="devResetBtn" style="display:none;">换一个测试用户</button>
+        </div>
+        <div class="pay-hint" id="payHint"></div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="closeModalBtn">继续打磨</button>
+      <button class="btn btn-primary" id="payAndDownloadBtn">支付宝支付 ¥9.9 · 解锁工程化打包</button>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/jszip.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

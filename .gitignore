@@ -1,0 +1,19 @@
+# 依赖与构建产物
+node_modules/
+out/
+.npm-cache/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# 本地密钥，绝不入库
+pay/.env.local
+.env
+.env.local
+
+# 系统与编辑器
+.DS_Store
+*.log
+.idea/
+.vscode/

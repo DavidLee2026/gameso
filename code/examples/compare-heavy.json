@@ -1,0 +1,94 @@
+{
+  "id": "sfx_three_hit_heavy",
+  "name": "三段式攻击",
+  "purpose": "近战技能命中，三段连续",
+  "art_style": "pixel",
+  "sample_rate": 44100,
+  "bit_depth": 16,
+  "channels": 1,
+  "seed": 20261129,
+  "target_peak_dbfs": -3,
+  "segments": [
+    {
+      "t": 0.0,
+      "wave": "sawtooth",
+      "freq_start": 880,
+      "freq_end": 440,
+      "freq_ramp": -0.35,
+      "attack": 0.001,
+      "sustain": 0.02,
+      "decay": 0.09,
+      "punch": 0.2,
+      "lowpass": 4000,
+      "gain": 0.7
+    },
+    {
+      "t": 0.125,
+      "wave": "square",
+      "freq_start": 1200,
+      "freq_end": 900,
+      "freq_ramp": -0.2,
+      "attack": 0.001,
+      "sustain": 0.01,
+      "decay": 0.07,
+      "punch": 0.4,
+      "lowpass": 6000,
+      "gain": 0.8
+    },
+    {
+      "t": 0.25,
+      "wave": "noise",
+      "attack": 0.002,
+      "sustain": 0.02,
+      "decay": 0.28,
+      "punch": 0.6,
+      "lowpass": 900,
+      "highpass": 60,
+      "gain": 0.9
+    },
+    {
+      "t": 0.25,
+      "wave": "sine",
+      "freq_start": 90,
+      "freq_end": 60,
+      "freq_ramp": -0.15,
+      "attack": 0.002,
+      "sustain": 0.03,
+      "decay": 0.24,
+      "punch": 0.8,
+      "lowpass": 600,
+      "gain": 0.85,
+      "note": "第三击的低频体"
+    }
+  ],
+  "verify": {
+    "peak_dbfs": [
+      -6,
+      -1
+    ],
+    "clipped_samples": 0,
+    "dc_offset_max": 0.01,
+    "head_silence_ms_max": 5,
+    "accent_windows": [
+      [
+        0.0,
+        0.0625
+      ],
+      [
+        0.125,
+        0.1875
+      ],
+      [
+        0.25,
+        0.34375
+      ]
+    ],
+    "accent_tolerance_db": 6,
+    "duration_ms": [
+      520,
+      620
+    ]
+  },
+  "bpm_grid": 120,
+  "grid_division": 4
+}
