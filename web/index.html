@@ -9,7 +9,7 @@
 <body>
 
 <div class="app">
-  <!-- ==================== HEADER (去除了 0/12 强制凑满的压迫感) ==================== -->
+  <!-- ==================== HEADER ==================== -->
   <header class="app-header">
     <div class="brand-group">
       <div class="brand-logo">
@@ -37,7 +37,7 @@
   <!-- ==================== EQUAL-HEIGHT WORKSPACE ==================== -->
   <main class="workspace">
 
-    <!-- LEFT (288 x 564): 12 核心动作一屏全览，无多余搜索框 -->
+    <!-- LEFT (288 x 564): 16 核心动作一屏全览 -->
     <section class="panel">
       <div class="panel-header">
         <div class="panel-title">游戏动作库</div>
@@ -53,13 +53,14 @@
       </div>
     </section>
 
-    <!-- CENTER (496 x 564): 16-bit 舞台 + 锁死波形示波器 -->
+    <!-- CENTER (496 x 564): Hi-Bit 舞台 + 锁死波形示波器 -->
     <section class="panel">
       <div class="panel-header">
         <div class="stage-headline">
           <span class="stage-event-name" id="currentEventTitle">普通攻击</span>
           <span id="bindStatusBadge" class="status-pill draft">试听变体 #1</span>
         </div>
+        <span class="section-tip">Hi-Bit 实时动作验证</span>
       </div>
 
       <div class="stage-frame" id="stageWrapper" title="点击舞台切换新变体演示">

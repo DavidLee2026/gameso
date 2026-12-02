@@ -15,7 +15,7 @@ const rnd = (min, max) => min + Math.random() * (max - min);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
 /* ==========================================================================
-   2. 12 核心动作 + 专属 JSFXR 声学参考配方
+   2. 16 核心动作 + 专属 JSFXR 声学参考配方
    ========================================================================== */
 const EVENT_GROUPS = [
   {
@@ -238,7 +238,7 @@ function findEvent(id) {
 }
 
 /* ==========================================================================
-   3. 确定性 JSFXR PCM 合成引擎 (同 Seed 每次结果完全锁定！)
+   3. 确定性 JSFXR PCM 合成引擎
    ========================================================================== */
 const BASE_RATE = 44100;
 let audioCtx = null;
@@ -339,11 +339,11 @@ function synthesizeJSFXR(raw, mod, seed) {
       ssample += sample * envVol;
     }
 
-    let out = (ssample / 8.0) * 0.48;
-    if (out > 0.88) out = 0.88 + (out - 0.88) * 0.2;
-    if (out < -0.88) out = -0.88 + (out + 0.88) * 0.2;
-    if (Math.abs(out) >= 0.99) clippedCount++;
-    out = Math.max(-0.96, Math.min(0.96, out));
+    let out = (ssample / 8.0) * 0.44;
+    if (out > 0.86) out = 0.86 + (out - 0.86) * 0.18;
+    if (out < -0.86) out = -0.86 + (out + 0.86) * 0.18;
+    if (Math.abs(out) >= 0.98) clippedCount++;
+    out = Math.max(-0.95, Math.min(0.95, out));
     buffer[i] = out;
     if (Math.abs(out) > maxPeak) maxPeak = Math.abs(out);
   }
@@ -406,20 +406,17 @@ const state = {
   mod: { pitch: 1.0, grit: 60, len: 1.0 },
   exportSpec: { rate: 44100, bit: 16, gainDb: 0 },
   currentAudio: null,
-  cachedBars: [], // 缓存当前波形柱状高度，重听时绝不跳动变化
+  cachedBars: [],
   boundMap: {},
   anim: { active: false, type: "attack", t: 0, enemyHp: 100, floatText: "" }
 };
 
-/* 已选音效自动存本地，刷新或重开页面不丢。只存参数与种子，不存音频。 */
 const BOUND_STORAGE_KEY = "gameso_bound_pack_v1";
 
 function saveBoundMap() {
   try {
     localStorage.setItem(BOUND_STORAGE_KEY, JSON.stringify(state.boundMap));
-  } catch (err) {
-    /* 隐私模式或配额满，静默放弃，不影响使用 */
-  }
+  } catch (err) {}
 }
 
 function loadBoundMap() {
@@ -445,7 +442,7 @@ function loadBoundMap() {
 }
 
 /* ==========================================================================
-   5. 锁死波形示波器 (仅在重新合成时重算柱高，重听只扫金色进度条)
+   5. 锁死波形示波器
    ========================================================================== */
 function computeCachedWaveformBars(samples) {
   const barCount = 86;
@@ -501,68 +498,288 @@ function animateOscilloscope(ms) {
 }
 
 /* ==========================================================================
-   6. 16-Bit 像素舞台渲染 (464 x 256)
+   6. Hi-Bit (32-Bit 现代精致像素风) 互动舞台渲染 (464 x 256, 基准密度 p = 2)
    ========================================================================== */
-function drawPixelCastle(ctx, x, y) {
-  ctx.fillStyle = "#B7CEB9";
-  ctx.fillRect(x + 12, y + 20, 48, 66); ctx.fillRect(x, y + 8, 16, 78);
-  ctx.fillRect(x + 56, y + 8, 16, 78); ctx.fillRect(x + 26, y - 4, 20, 28);
-  ctx.fillStyle = "#9EB9A2";
-  ctx.fillRect(x + 2, y + 2, 12, 6); ctx.fillRect(x + 58, y + 2, 12, 6); ctx.fillRect(x + 30, y - 12, 12, 8);
-  ctx.fillStyle = "#E4F0E3";
-  ctx.fillRect(x + 6, y + 22, 4, 8); ctx.fillRect(x + 62, y + 22, 4, 8); ctx.fillRect(x + 34, y + 32, 4, 10);
-}
-
-function drawCloud(ctx, x, y, s) {
-  ctx.fillStyle = "rgba(255, 254, 248, 0.9)";
-  ctx.fillRect(x + s * 2, y, s * 4, s); ctx.fillRect(x + s, y + s, s * 6, s); ctx.fillRect(x, y + s * 2, s * 8, s);
-  ctx.fillStyle = "#D5E5D6"; ctx.fillRect(x + s, y + s * 3, s * 6, s * 0.5);
-}
-
-function drawKnight(ctx, x, y, opts = {}) {
-  const p = 3;
-  ctx.save();
-  ctx.translate(x + p * 3.5, y + p * 12);
-  ctx.scale(opts.scaleX || 1, opts.scaleY || 1);
-  ctx.translate(-(p * 3.5), -(p * 12));
-
-  ctx.fillStyle = "rgba(39,52,46,0.18)"; ctx.fillRect(0, p * 12, p * 7, p);
-  ctx.fillStyle = opts.hurt ? "#FFFFFF" : "#C96A5E"; ctx.fillRect(-p, p * 4, p * 2, p * 6);
-  ctx.fillStyle = opts.hurt ? "#FFFFFF" : "#6A7C75"; ctx.fillRect(p, 0, p * 5, p * 4);
-  ctx.fillStyle = "#8DA29A"; ctx.fillRect(p * 2, p, p * 3, p);
-  ctx.fillStyle = "#222E28"; ctx.fillRect(p * 4, p * 2, p * 2, p);
-  ctx.fillStyle = opts.hurt ? "#FF7A70" : "#4B8B6F"; ctx.fillRect(p, p * 4, p * 5, p * 5);
-  ctx.fillStyle = "#67B491"; ctx.fillRect(p * 2, p * 5, p * 3, p * 2);
-  ctx.fillStyle = "#2D4B3E"; ctx.fillRect(p, p * 9, p * 2, p * 3); ctx.fillRect(p * 4, p * 9, p * 2, p * 3);
-
-  ctx.fillStyle = "#E8C964";
-  if (opts.slash) {
-    ctx.fillRect(p * 6, p * 5, p * 8, p * 2);
-    ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.fillRect(p * 11, p * 1, p * 3, p * 9);
-  } else {
-    ctx.fillRect(p * 6, p * 1, p * 2, p * 7);
-    ctx.fillStyle = "#8F5B16"; ctx.fillRect(p * 5, p * 7, p * 4, p);
+function drawHiBitCastle(ctx, x, y, now) {
+  const p = 2;
+  // 主堡垒与双侧箭塔
+  ctx.fillStyle = "#8FA897";
+  ctx.fillRect(x + 14*p, y + 16*p, 36*p, 48*p);
+  ctx.fillRect(x, y + 6*p, 16*p, 58*p);
+  ctx.fillRect(x + 48*p, y + 6*p, 16*p, 58*p);
+  // 中央高塔
+  ctx.fillStyle = "#7B9684";
+  ctx.fillRect(x + 22*p, y - 6*p, 20*p, 24*p);
+  // 墙垛与阴影层
+  ctx.fillStyle = "#6B8674";
+  for (let i = 0; i < 4; i++) {
+    ctx.fillRect(x + i*4*p, y + 2*p, 2*p, 4*p);
+    ctx.fillRect(x + (48 + i*4)*p, y + 2*p, 2*p, 4*p);
   }
+  for (let i = 0; i < 5; i++) {
+    ctx.fillRect(x + (22 + i*4)*p, y - 10*p, 2*p, 4*p);
+  }
+  // 塔楼受光高光边
+  ctx.fillStyle = "#B4CCB9";
+  ctx.fillRect(x, y + 6*p, 2*p, 58*p);
+  ctx.fillRect(x + 48*p, y + 6*p, 2*p, 58*p);
+  ctx.fillRect(x + 22*p, y - 6*p, 2*p, 22*p);
+  // 暖色微光箭窗
+  ctx.fillStyle = "#2E3F36";
+  ctx.fillRect(x + 6*p, y + 18*p, 4*p, 9*p);
+  ctx.fillRect(x + 54*p, y + 18*p, 4*p, 9*p);
+  ctx.fillRect(x + 30*p, y + 6*p, 4*p, 10*p);
+  ctx.fillStyle = "#F5D97E";
+  ctx.fillRect(x + 7*p, y + 20*p, 2*p, 5*p);
+  ctx.fillRect(x + 55*p, y + 20*p, 2*p, 5*p);
+  ctx.fillRect(x + 31*p, y + 8*p, 2*p, 6*p);
+  // 城堡旗杆与随风摆动的红旗
+  const wave = Math.sin(now / 210) > 0 ? p : 0;
+  ctx.fillStyle = "#3E4E46";
+  ctx.fillRect(x + 31*p, y - 22*p, p, 12*p);
+  ctx.fillStyle = "#D66858";
+  ctx.fillRect(x + 32*p, y - 22*p, 8*p, 5*p);
+  ctx.fillRect(x + 38*p, y - 21*p + wave, 6*p, 4*p);
+  ctx.fillStyle = "#A9483B";
+  ctx.fillRect(x + 32*p, y - 18*p, 6*p, p);
+}
+
+function drawHiBitCloud(ctx, x, y, s) {
+  ctx.fillStyle = "rgba(255, 253, 245, 0.92)";
+  ctx.fillRect(x + s*3, y, s*5, s);
+  ctx.fillRect(x + s*2, y + s, s*8, s);
+  ctx.fillRect(x + s, y + s*2, s*11, s*1.5);
+  ctx.fillRect(x, y + s*3.5, s*13, s*1.5);
+  // 底部暖灰立体暗部
+  ctx.fillStyle = "#D4E4D6";
+  ctx.fillRect(x + s, y + s*5, s*11, s);
+  ctx.fillStyle = "#C3D6C6";
+  ctx.fillRect(x + s*2, y + s*6, s*9, s*0.6);
+}
+
+function drawHiBitPineTree(ctx, x, y, scale) {
+  const p = scale;
+  // 树干 + 描边
+  ctx.fillStyle = "#2E251F";
+  ctx.fillRect(x + 4*p, y + 13*p, 4*p, 5*p);
+  ctx.fillStyle = "#6B4E3B";
+  ctx.fillRect(x + 4.5*p, y + 13*p, 3*p, 5*p);
+  // 三层针叶暗部
+  ctx.fillStyle = "#3C6247";
+  ctx.fillRect(x + 4*p, y, 4*p, 3*p);
+  ctx.fillRect(x + 2*p, y + 3*p, 8*p, 4*p);
+  ctx.fillRect(x, y + 7*p, 12*p, 6*p);
+  // 左侧受光高光面
+  ctx.fillStyle = "#5B8E67";
+  ctx.fillRect(x + 4*p, y, 2*p, 3*p);
+  ctx.fillRect(x + 2*p, y + 3*p, 4*p, 4*p);
+  ctx.fillRect(x, y + 7*p, 6*p, 6*p);
+  // 顶部亮绿高光点缀
+  ctx.fillStyle = "#7CB385";
+  ctx.fillRect(x + 4*p, y, p, 2*p);
+  ctx.fillRect(x + 2*p, y + 3*p, 2*p, 2*p);
+  ctx.fillRect(x + p, y + 7*p, 2*p, 2*p);
+}
+
+function drawHiBitFence(ctx, x, y) {
+  const p = 2;
+  ctx.fillStyle = "#5A4434";
+  ctx.fillRect(x, y + 3*p, 34*p, 2*p);
+  ctx.fillRect(x, y + 8*p, 34*p, 2*p);
+  for (let i = 0; i < 4; i++) {
+    const px = x + i * 10 * p;
+    ctx.fillStyle = "#38291F";
+    ctx.fillRect(px, y, 4*p, 12*p);
+    ctx.fillStyle = "#7C5E48";
+    ctx.fillRect(px + p, y + p, 2*p, 11*p);
+    ctx.fillStyle = "#9C7A60";
+    ctx.fillRect(px + p, y + p, p, 10*p);
+  }
+}
+
+function drawHiBitKnight(ctx, x, y, opts = {}) {
+  const p = 2; // Hi-Bit 双倍精度像素单位
+  const w = 14 * p, h = 21 * p;
+  ctx.save();
+  ctx.translate(x + w / 2, y + h);
+  ctx.scale(opts.scaleX || 1, opts.scaleY || 1);
+  ctx.translate(-w / 2, -h);
+
+  // 1. 地面接触软影
+  ctx.fillStyle = "rgba(28, 42, 35, 0.24)";
+  ctx.fillRect(p, h - p, 12*p, 2*p);
+
+  // 2. 飘动红色披风（深色描边 + 双层明暗）
+  ctx.fillStyle = "#1E2A24";
+  ctx.fillRect(-2*p, 6*p, 5*p, 12*p);
+  ctx.fillStyle = opts.hurt ? "#FFFFFF" : "#C85548";
+  ctx.fillRect(-p, 7*p, 3*p, 10*p);
+  ctx.fillStyle = opts.hurt ? "#FFD6D1" : "#96392F";
+  ctx.fillRect(-p, 13*p, 3*p, 4*p);
+
+  // 3. 角色主体 1px 深色轮廓描边 (#1E2A24)
+  ctx.fillStyle = "#1E2A24";
+  ctx.fillRect(2*p, 2*p, 9*p, 17*p);
+  ctx.fillRect(4*p, 0, 5*p, 2*p); // 头盔羽饰描边
+
+  // 4. 头盔红缨（随动作微晃）
+  ctx.fillStyle = "#D65A4C";
+  ctx.fillRect(4*p, p, 5*p, 2*p);
+  ctx.fillRect(2*p, 0, 3*p, p);
+
+  // 5. 精钢头盔（三层金属明暗 + 护目缝）
+  ctx.fillStyle = opts.hurt ? "#FFFFFF" : "#6F837C";
+  ctx.fillRect(3*p, 3*p, 7*p, 6*p);
+  ctx.fillStyle = opts.hurt ? "#FFFFFF" : "#9DB2AA"; // 顶部高光
+  ctx.fillRect(4*p, 3*p, 4*p, 2*p);
+  ctx.fillStyle = "#CBDCD5";
+  ctx.fillRect(5*p, 3*p, 2*p, p);
+  ctx.fillStyle = "#18221D"; // 护目缝
+  ctx.fillRect(7*p, 5*p, 3*p, 2*p);
+  ctx.fillStyle = "#5CE5A5"; // 眼神微光
+  ctx.fillRect(8*p, 5*p, p, p);
+
+  // 6. 翡翠战甲 + 肩甲 + 金色腰带
+  ctx.fillStyle = opts.hurt ? "#FF7066" : "#448267";
+  ctx.fillRect(3*p, 9*p, 7*p, 6*p);
+  ctx.fillStyle = opts.hurt ? "#FFA69E" : "#6BB895"; // 胸甲高光
+  ctx.fillRect(5*p, 10*p, 4*p, 3*p);
+  // 金属肩甲
+  ctx.fillStyle = "#8DA29A";
+  ctx.fillRect(2*p, 9*p, 3*p, 3*p);
+  ctx.fillStyle = "#C4D6CF";
+  ctx.fillRect(2*p, 9*p, 2*p, p);
+  // 金色腰带与扣环
+  ctx.fillStyle = "#D9A738";
+  ctx.fillRect(3*p, 14*p, 7*p, p);
+  ctx.fillStyle = "#FFF0A6";
+  ctx.fillRect(6*p, 14*p, 2*p, p);
+
+  // 7. 战靴与腿部
+  ctx.fillStyle = "#284237";
+  ctx.fillRect(3*p, 15*p, 3*p, 4*p);
+  ctx.fillRect(7*p, 15*p, 3*p, 4*p);
+  ctx.fillStyle = "#4A695B";
+  ctx.fillRect(3*p, 18*p, 3*p, p);
+  ctx.fillRect(7*p, 18*p, 3*p, p);
+
+  // 8. Hi-Bit 骑士长剑 + 双层新月像素剑气
+  if (opts.slash) {
+    // 剑身横劈
+    ctx.fillStyle = "#1E2A24";
+    ctx.fillRect(10*p, 10*p, 13*p, 4*p);
+    ctx.fillStyle = "#D9A738";
+    ctx.fillRect(10*p, 9*p, 2*p, 6*p); // 金色护手
+    ctx.fillStyle = "#CFD9DC";
+    ctx.fillRect(12*p, 11*p, 10*p, 2*p);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(12*p, 11*p, 9*p, p); // 剑刃高光
+
+    // 双层新月剑气弧光
+    ctx.fillStyle = "rgba(92, 229, 165, 0.55)";
+    ctx.fillRect(19*p, 2*p, 5*p, 2*p);
+    ctx.fillRect(22*p, 4*p, 4*p, 12*p);
+    ctx.fillRect(19*p, 16*p, 5*p, 2*p);
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(20*p, 3*p, 3*p, p);
+    ctx.fillRect(23*p, 5*p, 2*p, 10*p);
+    ctx.fillRect(20*p, 15*p, 3*p, p);
+  } else {
+    // 持剑待机（带护手、宝石剑柄与双色剑刃）
+    ctx.fillStyle = "#1E2A24";
+    ctx.fillRect(10*p, 2*p, 4*p, 12*p);
+    ctx.fillStyle = "#C5D2D6";
+    ctx.fillRect(11*p, 3*p, 2*p, 8*p);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(11*p, 3*p, p, 7*p); // 刃口高光
+    ctx.fillStyle = "#E6B93D";
+    ctx.fillRect(9*p, 11*p, 6*p, 2*p); // 金色护手
+    ctx.fillStyle = "#8C4A32";
+    ctx.fillRect(11*p, 13*p, 2*p, 2*p); // 剑柄
+  }
+
   ctx.restore();
 }
 
-function drawSlime(ctx, x, y, bounce, isHit) {
-  const p = 3, dy = Math.round(Math.sin(bounce) * 2);
-  ctx.fillStyle = "rgba(39,52,46,0.16)"; ctx.fillRect(x, y + p * 6, p * 8, p);
-  ctx.fillStyle = isHit ? "#FFFFFF" : "#67B491";
-  ctx.fillRect(x + p * 2, y + dy, p * 4, p); ctx.fillRect(x + p, y + p + dy, p * 6, p * 2);
-  ctx.fillRect(x, y + p * 3 + dy, p * 8, p * 3 - dy);
-  ctx.fillStyle = isHit ? "#FFE0DC" : "#A7E3C6"; ctx.fillRect(x + p * 2, y + p + dy, p * 2, p);
-  ctx.fillStyle = "#222E28"; ctx.fillRect(x + p * 2, y + p * 3 + dy, p, p); ctx.fillRect(x + p * 5, y + p * 3 + dy, p, p);
+function drawHiBitSlime(ctx, x, y, bounce, isHit) {
+  const p = 2;
+  const sq = Math.round(Math.sin(bounce) * 1.5);
+  const w = 13 * p, h = 10 * p;
+
+  // 接触阴影
+  ctx.fillStyle = "rgba(28, 42, 35, 0.22)";
+  ctx.fillRect(x + p, y + h - p, 11*p, 2*p);
+
+  // 1px 外描边 (#1A3327)
+  ctx.fillStyle = "#1A3327";
+  ctx.fillRect(x + 3*p, y + sq*p, 7*p, (9 - sq)*p);
+  ctx.fillRect(x + p, y + (2 + sq)*p, 11*p, (7 - sq)*p);
+  ctx.fillRect(x, y + (4 + sq)*p, 13*p, (5 - sq)*p);
+
+  // 果冻主体
+  ctx.fillStyle = isHit ? "#FFFFFF" : "#4FB286";
+  ctx.fillRect(x + 3*p, y + (1 + sq)*p, 7*p, (7 - sq)*p);
+  ctx.fillRect(x + p, y + (3 + sq)*p, 11*p, (5 - sq)*p);
+
+  // 底部半透明深色果冻暗部
+  ctx.fillStyle = isHit ? "#FFDAD6" : "#358763";
+  ctx.fillRect(x + p, y + 7*p, 11*p, 2*p);
+
+  // 左上方晶莹高光点
+  ctx.fillStyle = isHit ? "#FFFFFF" : "#C4F7DF";
+  ctx.fillRect(x + 3*p, y + (2 + sq)*p, 3*p, p);
+  ctx.fillRect(x + 2*p, y + (3 + sq)*p, p, 2*p);
+
+  // 表情眼睛
+  ctx.fillStyle = "#16241D";
+  if (isHit) {
+    // 受击 >< 眼
+    ctx.fillRect(x + 3*p, y + (4 + sq)*p, p, p);
+    ctx.fillRect(x + 4*p, y + (5 + sq)*p, p, p);
+    ctx.fillRect(x + 3*p, y + (6 + sq)*p, p, p);
+    ctx.fillRect(x + 9*p, y + (4 + sq)*p, p, p);
+    ctx.fillRect(x + 8*p, y + (5 + sq)*p, p, p);
+    ctx.fillRect(x + 9*p, y + (6 + sq)*p, p, p);
+  } else {
+    ctx.fillRect(x + 4*p, y + (5 + sq)*p, p, 2*p);
+    ctx.fillRect(x + 8*p, y + (5 + sq)*p, p, 2*p);
+  }
+}
+
+function drawPixelFloatText(ctx, text, x, y, color) {
+  ctx.font = "bold 13px 'Courier New', monospace";
+  ctx.fillStyle = "#1E2A24";
+  ctx.fillText(text, x - 1, y);
+  ctx.fillText(text, x + 1, y);
+  ctx.fillText(text, x, y - 1);
+  ctx.fillText(text, x, y + 1);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
 }
 
 function renderStage(now) {
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  // 1. 暖日光晕天空渐变
   const sky = ctx.createLinearGradient(0, 0, 0, 210);
-  sky.addColorStop(0, "#E5F2E4"); sky.addColorStop(1, "#D2E7D4");
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, 464, 256);
+  sky.addColorStop(0, "#D9EFE1");
+  sky.addColorStop(0.55, "#E7F4E6");
+  sky.addColorStop(1, "#CBE3CE");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 464, 256);
+
+  // 2. 斜射丁达尔暖日光束（增加森林氛围深度）
+  ctx.save();
+  ctx.fillStyle = "rgba(255, 251, 232, 0.24)";
+  ctx.beginPath();
+  ctx.moveTo(20, 0); ctx.lineTo(130, 0); ctx.lineTo(250, 210); ctx.lineTo(110, 210);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(175, 0); ctx.lineTo(235, 0); ctx.lineTo(355, 210); ctx.lineTo(285, 210);
+  ctx.fill();
+  ctx.restore();
 
   let sx = 0, sy = 0;
   if (state.anim.active && (state.anim.type === "heavy" || state.anim.type === "hurt")) {
@@ -570,135 +787,214 @@ function renderStage(now) {
   }
   ctx.save(); ctx.translate(sx, sy);
 
-  ctx.fillStyle = "#C3DAC4";
+  // 3. 双层远山剪影
+  ctx.fillStyle = "#BDD8C1";
   ctx.beginPath();
-  ctx.moveTo(0, 210); ctx.lineTo(80, 140); ctx.lineTo(175, 210);
-  ctx.moveTo(140, 210); ctx.lineTo(250, 124); ctx.lineTo(360, 210);
+  ctx.moveTo(0, 210); ctx.lineTo(76, 134); ctx.lineTo(165, 210);
+  ctx.moveTo(135, 210); ctx.lineTo(248, 116); ctx.lineTo(360, 210);
   ctx.fill();
-  drawPixelCastle(ctx, 366, 126);
 
-  const drift = Math.sin(now / 2600) * 6;
-  drawCloud(ctx, 34 + drift, 52, 4); drawCloud(ctx, 200 - drift * 0.8, 38, 5); drawCloud(ctx, 325 + drift * 0.5, 62, 3.5);
+  ctx.fillStyle = "#A9C9AE";
+  ctx.beginPath();
+  ctx.moveTo(30, 210); ctx.lineTo(125, 150); ctx.lineTo(215, 210);
+  ctx.moveTo(220, 210); ctx.lineTo(310, 146); ctx.lineTo(405, 210);
+  ctx.fill();
 
-  ctx.fillStyle = "#95B386"; ctx.fillRect(0, 210, 464, 46);
-  ctx.fillStyle = "#769967"; ctx.fillRect(0, 210, 464, 5);
-  for (let gx = 10; gx < 464; gx += 34) {
-    ctx.fillStyle = "#85A376"; ctx.fillRect(gx, 224, 10, 4);
-    ctx.fillStyle = "#6B8E5C"; ctx.fillRect(gx + 16, 238, 6, 4);
-    if (gx % 68 === 10) {
-      ctx.fillStyle = "#6A945B"; ctx.fillRect(gx, 206, 3, 4); ctx.fillRect(gx + 4, 207, 3, 3);
-      ctx.fillStyle = "#F0C85B"; ctx.fillRect(gx + 2, 204, 3, 3);
+  // 4. Hi-Bit 远景城堡与飘动红旗
+  drawHiBitCastle(ctx, 324, 82, now);
+
+  // 5. 立体像素云层
+  const drift = Math.sin(now / 2800) * 6;
+  drawHiBitCloud(ctx, 28 + drift, 46, 3);
+  drawHiBitCloud(ctx, 188 - drift * 0.8, 34, 3.5);
+  drawHiBitCloud(ctx, 280 + drift * 0.5, 58, 2.5);
+
+  // 6. 中景像素松树林与木栅栏
+  drawHiBitPineTree(ctx, 18, 156, 3);
+  drawHiBitPineTree(ctx, 56, 168, 2.3);
+  drawHiBitPineTree(ctx, 268, 164, 2.5);
+  drawHiBitFence(ctx, 178, 186);
+
+  // 7. 近景砖块泥土剖面 + 三层立体草皮 + 野花小草
+  ctx.fillStyle = "#7D634E"; ctx.fillRect(0, 210, 464, 46);
+  // 砖块泥土暗纹
+  ctx.fillStyle = "#68503E";
+  for (let gx = 0; gx < 464; gx += 28) {
+    ctx.fillRect(gx + 2, 224, 22, 8);
+    ctx.fillRect(gx + 14, 236, 20, 10);
+    ctx.fillStyle = "#91755E";
+    ctx.fillRect(gx + 2, 224, 22, 2); // 泥土砖块顶边高光
+    ctx.fillStyle = "#68503E";
+  }
+  // 草皮顶层（高光草缘 + 主草层 + 草皮投影）
+  ctx.fillStyle = "#63965B"; ctx.fillRect(0, 210, 464, 9);
+  ctx.fillStyle = "#87BF7B"; ctx.fillRect(0, 210, 464, 3);
+  ctx.fillStyle = "#43683E"; ctx.fillRect(0, 219, 464, 3);
+
+  const sway = Math.sin(now / 420) > 0 ? 1 : 0;
+  for (let gx = 12; gx < 464; gx += 36) {
+    // 锯齿悬垂草叶
+    ctx.fillStyle = "#63965B";
+    ctx.fillRect(gx, 219, 6, 3);
+    ctx.fillRect(gx + 16, 219, 4, 2);
+    // 地面草丛与小花
+    if (gx % 72 === 12) {
+      ctx.fillStyle = "#52824B";
+      ctx.fillRect(gx + sway, 205, 2, 5);
+      ctx.fillRect(gx + 4, 206, 2, 4);
+      ctx.fillStyle = "#F5CC5C";
+      ctx.fillRect(gx + 2 + sway, 203, 3, 3);
     }
   }
 
-  const idleBob = Math.sin(now / 360) > 0 ? 1 : 0;
-  let heroX = 122, heroY = 174 + idleBob, enemyX = 308, enemyY = 192;
+  // 8. 角色与史莱姆动作演绎
+  const idleBob = Math.sin(now / 340) > 0 ? 1 : 0;
+  let heroX = 118, heroY = 168 + idleBob, enemyX = 304, enemyY = 190;
   let knightOpts = { slash: false, hurt: false, scaleX: 1, scaleY: 1 }, enemyHit = false;
 
   if (state.anim.active) {
     const t = state.anim.t, type = state.anim.type;
     if (type === "attack") {
-      heroX = 122 + Math.sin(t * Math.PI) * 134;
-      knightOpts.slash = t > 0.25 && t < 0.72; enemyHit = t > 0.35 && t < 0.72;
-      enemyX = 308 + (enemyHit ? 10 : 0);
+      heroX = 118 + Math.sin(t * Math.PI) * 136;
+      knightOpts.slash = t > 0.24 && t < 0.74;
+      enemyHit = t > 0.34 && t < 0.74;
+      enemyX = 304 + (enemyHit ? 10 : 0);
+      if (enemyHit) {
+        ctx.fillStyle = "#FFF4B8";
+        ctx.fillRect(enemyX - 6 - t*16, enemyY - 4 - t*12, 3, 3);
+        ctx.fillRect(enemyX + 18 + t*14, enemyY - 8 - t*10, 3, 3);
+      }
     } else if (type === "heavy") {
-      heroX = 122 + Math.sin(t * Math.PI) * 124;
-      knightOpts.slash = t > 0.2 && t < 0.75; enemyHit = t > 0.3 && t < 0.8;
-      if (t > 0.3) {
-        ctx.fillStyle = "rgba(214, 138, 84, 0.55)";
-        const r = (t - 0.3) * 65; ctx.fillRect(enemyX + 10 - r, enemyY + 8 - r, r * 2, r * 2);
+      heroX = 118 + Math.sin(t * Math.PI) * 126;
+      knightOpts.slash = t > 0.2 && t < 0.76;
+      enemyHit = t > 0.3 && t < 0.82;
+      if (t > 0.28) {
+        const r = (t - 0.28) * 58;
+        ctx.fillStyle = "rgba(214, 138, 84, 0.45)";
+        ctx.fillRect(enemyX + 12 - r, enemyY + 8 - r, r * 2, r * 2);
+        ctx.fillStyle = "#FFE58F";
+        ctx.fillRect(enemyX + 12 - r*0.6, enemyY + 8 - r*0.6, r * 1.2, r * 1.2);
       }
     } else if (type === "shoot") {
-      const px = heroX + 26 + t * 180;
-      ctx.fillStyle = "#E8C964"; ctx.fillRect(px, heroY + 14, 18, 4);
-      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(px + 12, heroY + 13, 6, 6);
-      enemyHit = t > 0.78;
+      const px = heroX + 28 + t * 176;
+      ctx.fillStyle = "#1E2A24"; ctx.fillRect(px - 1, heroY + 15, 22, 6);
+      ctx.fillStyle = "#E8C964"; ctx.fillRect(px, heroY + 16, 18, 4);
+      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(px + 12, heroY + 15, 7, 6);
+      enemyHit = t > 0.76;
     } else if (type === "block") {
-      ctx.fillStyle = "rgba(119, 152, 185, 0.75)"; ctx.fillRect(heroX + 28, heroY - 4, 8, 42);
-      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(heroX + 30, heroY + 10, 4, 14);
+      ctx.fillStyle = "rgba(92, 229, 165, 0.35)";
+      ctx.fillRect(heroX + 26, heroY - 4, 14, 44);
+      ctx.fillStyle = "#67B491";
+      ctx.fillRect(heroX + 30, heroY - 2, 6, 40);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(heroX + 32, heroY + 8, 3, 18);
     } else if (type === "jump") {
-      heroX = 122; heroY = 174 - Math.sin(t * Math.PI) * 70;
+      heroX = 118; heroY = 168 - Math.sin(t * Math.PI) * 72;
       if (t < 0.14 || t > 0.86) { knightOpts.scaleX = 1.18; knightOpts.scaleY = 0.84; }
       else { knightOpts.scaleX = 0.92; knightOpts.scaleY = 1.1; }
       if (t < 0.35) {
-        ctx.fillStyle = "rgba(255,254,248,0.8)";
-        ctx.fillRect(heroX - 6 - t * 25, 204, 6, 6); ctx.fillRect(heroX + 22 + t * 25, 204, 6, 6);
+        ctx.fillStyle = "rgba(255,254,248,0.85)";
+        ctx.fillRect(heroX - 6 - t * 25, 204, 6, 5); ctx.fillRect(heroX + 26 + t * 25, 204, 6, 5);
       }
     } else if (type === "land") {
-      heroX = 122; heroY = 174 + (t < 0.4 ? 5 : 0);
+      heroX = 118; heroY = 168 + (t < 0.4 ? 5 : 0);
       knightOpts.scaleX = 1.24; knightOpts.scaleY = 0.78;
-      ctx.fillStyle = "rgba(255,254,248,0.85)";
-      ctx.fillRect(heroX - 10 - t * 24, 204, 8, 5); ctx.fillRect(heroX + 24 + t * 24, 204, 8, 5);
+      ctx.fillStyle = "rgba(255,254,248,0.88)";
+      ctx.fillRect(heroX - 10 - t * 24, 204, 8, 5); ctx.fillRect(heroX + 28 + t * 24, 204, 8, 5);
     } else if (type === "dash") {
-      heroX = 122 + Math.sin(t * Math.PI) * 85;
-      ctx.globalAlpha = 0.35; drawKnight(ctx, heroX - 24, heroY, {}); ctx.globalAlpha = 1;
+      heroX = 118 + Math.sin(t * Math.PI) * 86;
+      ctx.globalAlpha = 0.28; drawHiBitKnight(ctx, heroX - 24, heroY, {});
+      ctx.globalAlpha = 0.14; drawHiBitKnight(ctx, heroX - 44, heroY, {});
+      ctx.globalAlpha = 1;
     } else if (type === "magic") {
-      const mx = heroX + 28 + t * 175;
-      ctx.fillStyle = "#8E78B8"; ctx.fillRect(mx, heroY + 10, 16, 16);
-      ctx.fillStyle = "#E5DDF5"; ctx.fillRect(mx + 4, heroY + 14, 8, 8);
-      enemyHit = t > 0.75;
+      const mx = heroX + 30 + t * 172;
+      ctx.fillStyle = "rgba(142, 120, 184, 0.35)"; ctx.fillRect(mx - 4, heroY + 8, 24, 24);
+      ctx.fillStyle = "#8E78B8"; ctx.fillRect(mx, heroY + 12, 16, 16);
+      ctx.fillStyle = "#F3EDFF"; ctx.fillRect(mx + 4, heroY + 16, 8, 8);
+      enemyHit = t > 0.74;
     } else if (type === "heal") {
+      ctx.fillStyle = "rgba(92, 229, 165, 0.22)";
+      ctx.fillRect(heroX - 2, heroY - 26, 32, 68);
       ctx.fillStyle = "#5CE5A5";
-      ctx.fillRect(heroX + 8, heroY - 12 - t * 24, 4, 12); ctx.fillRect(heroX + 4, heroY - 8 - t * 24, 12, 4);
+      ctx.fillRect(heroX + 12, heroY - 12 - t * 24, 4, 12);
+      ctx.fillRect(heroX + 8, heroY - 8 - t * 24, 12, 4);
     } else if (type === "coin") {
-      const cy = heroY - 14 - Math.sin(t * Math.PI) * 32;
+      const cy = heroY - 14 - Math.sin(t * Math.PI) * 34;
       const cw = Math.max(4, Math.abs(Math.cos(t * Math.PI * 3)) * 12);
-      ctx.fillStyle = "#E6B93D"; ctx.fillRect(heroX + 10 - cw / 2, cy, cw, 14);
-      ctx.fillStyle = "#FFF7D6"; ctx.fillRect(heroX + 10 - cw / 4, cy + 3, cw / 2, 8);
+      ctx.fillStyle = "#1E2A24"; ctx.fillRect(heroX + 13 - cw / 2 - 1, cy - 1, cw + 2, 16);
+      ctx.fillStyle = "#E6B93D"; ctx.fillRect(heroX + 13 - cw / 2, cy, cw, 14);
+      ctx.fillStyle = "#FFF7D6"; ctx.fillRect(heroX + 13 - cw / 4, cy + 3, cw / 2, 8);
     } else if (type === "hurt") {
-      heroX = 122 - Math.sin(t * Math.PI) * 18; knightOpts.hurt = t < 0.65;
+      heroX = 118 - Math.sin(t * Math.PI) * 18; knightOpts.hurt = t < 0.65;
     } else if (type === "powerup") {
-      ctx.fillStyle = "rgba(242, 211, 107, 0.45)"; ctx.fillRect(heroX - 4, heroY - 36, 32, 74);
+      ctx.fillStyle = "rgba(242, 211, 107, 0.38)"; ctx.fillRect(heroX - 4, heroY - 36, 36, 78);
+      ctx.fillStyle = "#FFF4B8";
+      ctx.fillRect(heroX + 2, heroY - 10 - t*26, 3, 3);
+      ctx.fillRect(heroX + 24, heroY - 4 - t*30, 3, 3);
     } else if (type === "footstep") {
-      heroY = 174 + (Math.sin(t * Math.PI * 6) > 0 ? 0 : 1);
+      heroY = 168 + (Math.sin(t * Math.PI * 6) > 0 ? 0 : 2);
       if (Math.abs(Math.sin(t * Math.PI * 6)) > 0.7) {
-        ctx.fillStyle = "rgba(119, 128, 120, 0.45)";
-        ctx.fillRect(heroX - 6, 206, 5, 3);
-        ctx.fillRect(heroX + 18, 206, 5, 3);
+        ctx.fillStyle = "rgba(255, 254, 248, 0.65)";
+        ctx.fillRect(heroX - 4, 206, 5, 3);
+        ctx.fillRect(heroX + 22, 206, 5, 3);
       }
     } else if (type === "death") {
-      heroX = 122;
-      heroY = 174 + Math.min(20, t * 26);
+      heroX = 118;
+      heroY = 168 + Math.min(24, t * 28);
       knightOpts.hurt = t < 0.28;
       knightOpts.scaleY = Math.max(0.32, 1 - t * 0.6);
       knightOpts.scaleX = 1 + t * 0.3;
       ctx.globalAlpha = Math.max(0.15, 1 - t * 0.7);
     } else if (type === "kill") {
       enemyHit = t > 0.05 && t < 0.55;
-      enemyX = 308 + Math.sin(t * Math.PI) * 10;
+      enemyX = 304 + Math.sin(t * Math.PI) * 10;
       if (t > 0.15) {
-        const r = (t - 0.15) * 46;
-        ctx.fillStyle = "rgba(214, 138, 84, 0.85)";
+        const r = (t - 0.15) * 48;
+        ctx.fillStyle = "#E6B93D";
         ctx.fillRect(enemyX - r, enemyY - 8 - r / 2, 4, 4);
-        ctx.fillRect(enemyX + r, enemyY - 14 - r / 2, 3, 3);
-        ctx.fillRect(enemyX - r / 2, enemyY - 22 - r, 3, 3);
+        ctx.fillRect(enemyX + 20 + r, enemyY - 14 - r / 2, 4, 4);
+        ctx.fillRect(enemyX + 8 - r / 2, enemyY - 22 - r, 4, 4);
       }
     } else if (type === "ui") {
       const pulse = Math.sin(t * Math.PI);
-      ctx.fillStyle = "rgba(75, 139, 111, " + (0.18 + 0.45 * pulse).toFixed(3) + ")";
-      ctx.fillRect(206, 54, 52, 30);
-      ctx.strokeStyle = "#2D3D35"; ctx.lineWidth = 2;
-      ctx.strokeRect(206, 54, 52, 30);
-      ctx.fillStyle = "#2D3D35";
-      ctx.fillRect(218, 68, 28, 3);
+      ctx.fillStyle = "rgba(75, 139, 111, " + (0.22 + 0.48 * pulse).toFixed(3) + ")";
+      ctx.fillRect(204, 52, 56, 32);
+      ctx.strokeStyle = "#1E2A24"; ctx.lineWidth = 2;
+      ctx.strokeRect(204, 52, 56, 32);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(216, 67, 32, 3);
     }
 
     if (state.anim.floatText) {
-      ctx.font = "bold 13px monospace";
-      ctx.fillStyle = type === "heal" || type === "powerup" ? "#2E7D54" : "#C95248";
-      ctx.fillText(state.anim.floatText, (type === "hurt" ? heroX : enemyX) + 4, enemyY - 14 - t * 22);
+      const fColor = (type === "heal" || type === "powerup" || type === "ui") ? "#67E8A5" : "#FF8A7A";
+      drawPixelFloatText(
+        ctx,
+        state.anim.floatText,
+        (type === "hurt" || type === "death" ? heroX : enemyX) + 2,
+        enemyY - 14 - t * 22,
+        fColor
+      );
     }
   }
 
-  drawKnight(ctx, heroX, heroY, knightOpts);
+  drawHiBitKnight(ctx, heroX, heroY, knightOpts);
   const slimeGone = state.anim.active && state.anim.type === "kill" && state.anim.t > 0.62;
-  if (!slimeGone) drawSlime(ctx, enemyX, enemyY, now / 280, enemyHit);
+  if (!slimeGone) drawHiBitSlime(ctx, enemyX, enemyY, now / 280, enemyHit);
+
+  // 9. 漂浮森林微光孢子粒子
+  ctx.fillStyle = "rgba(255, 252, 224, 0.8)";
+  for (let i = 0; i < 7; i++) {
+    const px = ((now * 0.016 + i * 74) % 464);
+    const py = 192 - Math.abs(Math.sin(now / 850 + i * 1.3)) * 56;
+    ctx.fillRect(Math.floor(px), Math.floor(py), 2, 2);
+  }
+
   ctx.restore();
   requestAnimationFrame(renderStage);
 }
 
 /* ==========================================================================
-   7. 音频渲染 vs 纯重听分离（核心修复：重听绝不改变波形与音色！）
+   7. 音频渲染 vs 纯重听分离
    ========================================================================== */
 function triggerStageAnim(overrideAnimType = null) {
   const animType = overrideAnimType || state.selectedEventId;
@@ -747,7 +1043,6 @@ function updateTelemetryUI() {
   document.getElementById("agentStep3").textContent = `质检 Agent：峰值 ${peakDb}dBFS · Clipped: ${clipped} · ${kb}kB`;
 }
 
-// 重新合成并播放（仅在切换动作、换一条、调滑块或 AI 调音时调用）
 function synthesizeAndPlay(customLog = null, overrideAnimType = null) {
   const { ev } = findEvent(state.selectedEventId);
   state.currentAudio = synthesizeJSFXR(state.baseParams, state.mod, state.seed);
@@ -766,7 +1061,6 @@ function synthesizeAndPlay(customLog = null, overrideAnimType = null) {
   triggerStageAnim(overrideAnimType);
 }
 
-// ★ 纯重听当前声音：直接播放缓存 PCM，波形 100% 锁定不动！
 function replayCurrentSound() {
   if (!state.currentAudio) return;
   playCachedPCM(state.currentAudio.samples);
@@ -779,13 +1073,11 @@ function rollNewSoundForEvent(eventId, isSameClick, options = {}) {
   state.selectedEventId = eventId;
 
   if (bound && !isSameClick) {
-    // 切到一个已选用的动作：原样回放当时存下的那条，不重新随机
     state.baseParams = { ...bound.baseParams };
     state.mod = { ...bound.mod };
     state.seed = bound.seed;
     state.variantNum = 1;
   } else {
-    // 重复点击当前动作，或点「换一条声音」，才生成新变体
     state.variantNum = isSameClick ? state.variantNum + 1 : 1;
     state.seed = Math.floor(1000 + Math.random() * 8999);
     state.baseParams = ev.genParams();
@@ -802,7 +1094,7 @@ function rollNewSoundForEvent(eventId, isSameClick, options = {}) {
 }
 
 /* ==========================================================================
-   8. AI 导演语义解析器 (完整支持「重剑破甲」及各类中文听感描述)
+   8. AI 导演语义解析器
    ========================================================================== */
 const DEFAULT_VIBES = ["重剑破甲", "清脆明亮", "纯正 8-Bit 复古", "短促利落"];
 
@@ -840,7 +1132,6 @@ function flashAiBanner(text) {
   setTimeout(() => banner.classList.remove("flash"), 380);
 }
 
-/* 调音请求：缓存 + 竞态取消 + 悬停预取，让点击手感接近零延迟 */
 const TUNE_CACHE_KEY = "gameso_tune_cache_v1";
 const TUNE_CACHE_LIMIT = 80;
 const tuneCache = new Map();
@@ -857,18 +1148,14 @@ function loadTuneCache() {
     Object.entries(data).forEach(([key, value]) => {
       if (value && typeof value === "object") tuneCache.set(key, value);
     });
-  } catch (err) {
-    /* 存档损坏就当没有缓存 */
-  }
+  } catch (err) {}
 }
 
 function saveTuneCache() {
   try {
     const entries = [...tuneCache.entries()].slice(-TUNE_CACHE_LIMIT);
     localStorage.setItem(TUNE_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
-  } catch (err) {
-    /* 配额满就只保留内存缓存 */
-  }
+  } catch (err) {}
 }
 
 function tuneKey(text) {
@@ -892,7 +1179,7 @@ function tunePayload(text) {
 
 async function fetchTune(text) {
   if (!PAY_API_BASE) return null;
-  if (tuneAbort) tuneAbort.abort(); // 新的一次点击顶掉旧的，避免请求排队
+  if (tuneAbort) tuneAbort.abort();
   const ctrl = new AbortController();
   tuneAbort = ctrl;
   const timer = setTimeout(() => ctrl.abort(), 6000);
@@ -920,7 +1207,6 @@ function cacheTune(text, remote) {
   saveTuneCache();
 }
 
-/* 鼠标停在标签上就开始问，点下去时多半已经有结果 */
 async function prefetchTune(text) {
   if (!PAY_API_BASE || !text) return;
   const key = tuneKey(text);
@@ -938,9 +1224,7 @@ async function prefetchTune(text) {
       tuneCache.set(key, data);
       saveTuneCache();
     }
-  } catch (err) {
-    /* 预取失败不影响任何交互 */
-  } finally {
+  } catch (err) {} finally {
     prefetching.delete(key);
   }
 }
@@ -1002,14 +1286,12 @@ async function applyAiIntent(rawText) {
   const text = String(rawText || "").trim();
   if (!text) return;
 
-  // 命中缓存直接落地，零等待
   const cached = tuneCache.get(tuneKey(text));
   if (cached) {
     applyRemoteTune(text, cached);
     return;
   }
 
-  // 先用本地规则立刻出声，人手不会悬在半空等模型
   const localTarget = detectLocalAction(text);
   const switchedNow = switchActionForTuning(localTarget);
   if (switchedNow) {
@@ -1020,7 +1302,7 @@ async function applyAiIntent(rawText) {
   flashAiBanner(`✦ 已按本地规则调好「${text}」，AI 正在精调…`);
 
   const remote = await fetchTune(text);
-  if (!remote || seqAt !== tuneSeq) return; // 期间又点了别的，作废这次结果
+  if (!remote || seqAt !== tuneSeq) return;
   cacheTune(text, remote);
   applyRemoteTune(text, remote);
 }
@@ -1037,13 +1319,12 @@ function applyAiIntentLocal(rawText) {
   let animOverride = null;
 
   if (t.includes("重剑") || t.includes("破甲")) {
-    // 专属演示调校：重剑破甲 = 低频厚重步进噪波 + 高通金属脆裂 + 强冲击包络 + 相位器
     state.baseParams = {
       wave: 3, baseFreq: 0.16, minFreq: 0.02,
       slide: -0.42, deltaSlide: -0.12,
       attack: 0, sustain: 0.16, punch: 0.88, decay: 0.36,
       duty: 0.35, dutySweep: -0.15,
-      arpMod: 0.22, arpSpeed: 0.78, // 模拟盔甲金属碎裂瞬态
+      arpMod: 0.22, arpSpeed: 0.78,
       vibDepth: 0.12, vibSpeed: 0.4,
       lpFilter: 0.72, hpFilter: 0.14,
       phaser: 0.28, phaserSweep: -0.18, repeat: 0
@@ -1156,7 +1437,6 @@ function clearAllBound() {
 
 function updateStatusPill() {
   const bound = state.boundMap[state.selectedEventId];
-  // 只有当前这条的种子与存档一致，才算「已选用」；换成新变体后提示重新选用
   const matchesSaved = Boolean(bound) && bound.seed === state.seed;
   const pill = document.getElementById("bindStatusBadge");
   pill.className = `status-pill ${matchesSaved ? "bound" : "draft"}`;
@@ -1181,7 +1461,6 @@ function syncSliders() {
   document.getElementById("valLen").textContent = `${state.mod.len.toFixed(2)}x`;
 }
 
-// 3 个滑块联动（松手重算，保持同 Seed）
 ["Pitch", "Grit", "Len"].forEach(k => {
   const el = document.getElementById(`slider${k}`);
   el.oninput = () => {
@@ -1193,7 +1472,6 @@ function syncSliders() {
   el.onchange = () => synthesizeAndPlay();
 });
 
-// 输入框右侧清空按钮：有内容才显示
 const aiInputEl = document.getElementById("aiPromptInput");
 const aiClearEl = document.getElementById("aiClearBtn");
 
@@ -1211,7 +1489,6 @@ if (aiClearEl) {
 }
 syncAiClear();
 
-// AI 导演按钮与标签
 document.getElementById("aiApplyBtn").onclick = () => {
   const input = document.getElementById("aiPromptInput");
   applyAiIntent(input.value.trim() || "重剑破甲");
@@ -1221,7 +1498,6 @@ document.getElementById("aiPromptInput").onkeydown = e => {
 };
 renderVibeChips(findEvent(state.selectedEventId).ev.vibes);
 
-// 点击 Seed 复制，方便回头复现同一条
 document.getElementById("scopeSeedText").onclick = async () => {
   const text = String(state.seed);
   try {
@@ -1232,13 +1508,11 @@ document.getElementById("scopeSeedText").onclick = async () => {
   }
 };
 
-// 换一条 vs 原样重听（波形严格不变）
 document.getElementById("rerollActionBtn").onclick = () => rollNewSoundForEvent(state.selectedEventId, true);
 document.getElementById("stageWrapper").onclick = () => rollNewSoundForEvent(state.selectedEventId, true);
 document.getElementById("replaySameBtn").onclick = replayCurrentSound;
 document.getElementById("waveformCanvas").onclick = replayCurrentSound;
 
-// 下载单条当前 WAV
 document.getElementById("downloadSingleWavBtn").onclick = () => {
   if (!state.currentAudio) return;
   const { rate, bit, gainDb } = state.exportSpec;
@@ -1249,7 +1523,6 @@ document.getElementById("downloadSingleWavBtn").onclick = () => {
   URL.revokeObjectURL(url);
 };
 
-// 取消选用当前这条 / 清空全部（清空需点两次，避免误触）
 document.getElementById("unbindEventBtn").onclick = () => unbindEvent(state.selectedEventId);
 
 let clearArmTimer = null;
@@ -1270,7 +1543,6 @@ document.getElementById("clearAllBtn").onclick = () => {
   }, 3000);
 };
 
-// 锁定当前动作入导出包
 document.getElementById("bindEventBtn").onclick = () => {
   state.boundMap[state.selectedEventId] = { baseParams: { ...state.baseParams }, mod: { ...state.mod }, seed: state.seed };
   saveBoundMap();
@@ -1278,7 +1550,6 @@ document.getElementById("bindEventBtn").onclick = () => {
   replayCurrentSound();
 };
 
-// AI 一键配齐 6 个高频动作
 document.getElementById("batchAgentBtn").onclick = () => {
   const allIds = EVENT_GROUPS.flatMap(group => group.events.map(ev => ev.id));
   allIds.forEach(id => {
@@ -1291,8 +1562,9 @@ document.getElementById("batchAgentBtn").onclick = () => {
     `✦ 已一键选用全部 ${allIds.length} 个动作，整套音效包就绪，可点任意动作试听或直接导出`;
 };
 
-// 导出弹窗
-/* 包内容清单图标：18×18 像素语法，与 assets/icons/ui 里的一致 */
+/* ==========================================================================
+   10. 导出弹窗与 JSZip 打包 + 爱猹收权益校验
+   ========================================================================== */
 const ICON_FOLDER = '<svg width="18" height="18" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="4" width="7" height="2" fill="#4B8B6F"/><rect x="1" y="6" width="16" height="10" fill="#4B8B6F"/><rect x="2" y="7" width="14" height="8" fill="#E2F1E8"/></svg>';
 const ICON_FILE = '<svg width="18" height="18" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="1" width="12" height="16" fill="#4B8B6F"/><rect x="4" y="2" width="10" height="14" fill="#FCFBF7"/><rect x="6" y="5" width="6" height="1" fill="#7C8780"/><rect x="6" y="8" width="6" height="1" fill="#7C8780"/><rect x="6" y="11" width="4" height="1" fill="#7C8780"/></svg>';
 const ICON_CHIP = '<svg width="18" height="18" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="2" width="14" height="14" fill="#4B8B6F"/><rect x="3" y="3" width="12" height="12" fill="#FCFBF7"/><rect x="5" y="6" width="2" height="6" fill="#4B8B6F"/><rect x="8" y="5" width="2" height="8" fill="#32644E"/><rect x="11" y="6" width="2" height="6" fill="#4B8B6F"/></svg>';
@@ -1301,7 +1573,7 @@ const ICON_SHIELD = '<svg width="18" height="18" viewBox="0 0 18 18" shape-rende
 function refreshExportPreview() {
   const keys = Object.keys(state.boundMap);
   const count = keys.length || 1;
-  const { rate, bit, gainDb } = state.exportSpec;
+  const { rate, bit } = state.exportSpec;
   const avgDur = state.currentAudio ? state.currentAudio.duration : 0.25;
   const estTotalKb = ((44 + avgDur * rate * (bit / 8)) * count / 1024).toFixed(1);
 
@@ -1361,9 +1633,6 @@ document.querySelectorAll("#bitGroup .seg-btn").forEach(btn => {
   };
 });
 
-/* ==========================================================================
-   10. 真实导出：JSZip 打包 + 爱猹收权益校验
-   ========================================================================== */
 const PAY_API_BASE = window.GAMESO_PAY_API
   || ((location.protocol === "http:" || location.protocol === "https:") ? location.origin : "http://127.0.0.1:8787");
 
@@ -1390,7 +1659,6 @@ function setPayHint(html) {
 }
 
 function setPayMode(on) {
-  /* 进入支付态时收起代码预览与底部支付按钮，避免两处同时抢注意力 */
   const codeEl = document.getElementById("exportCodePreview");
   const payBtn = document.getElementById("payAndDownloadBtn");
   if (codeEl) codeEl.style.display = on ? "none" : "";
@@ -1598,10 +1866,10 @@ function setLicensed(on) {
   try {
     if (on) localStorage.setItem(LICENSED_KEY, "1");
     else localStorage.removeItem(LICENSED_KEY);
-  } catch (err) { /* 隐私模式忽略 */ }
+  } catch (err) {}
 }
 
-const FREE_EXPORT_MAX = 5; // 1 到 5 条直接免费导出，6 条及以上走 9.9 打包
+const FREE_EXPORT_MAX = 5;
 
 function exportCount() {
   const keys = Object.keys(state.boundMap);
@@ -1613,7 +1881,7 @@ function exportNeedsPayment() {
 }
 
 async function downloadPack(isFree = false) {
-  if (!isFree) setLicensed(true); // 走到这里说明权益已 granted
+  if (!isFree) setLicensed(true);
   stopPayPolling();
   document.getElementById("payLinkBtn").style.display = "none";
   document.getElementById("recheckBtn").style.display = "none";
@@ -1692,7 +1960,6 @@ async function recheckEntitlement(silent) {
 async function handlePayAndDownload() {
   const btn = document.getElementById("payAndDownloadBtn");
 
-  // 免费额度内直接打包，不问权益
   if (!exportNeedsPayment()) {
     resetPayPanel();
     setPayMode(true);
@@ -1730,7 +1997,6 @@ async function handlePayAndDownload() {
   }
 }
 
-// 开发用：地址带 ?dev=1 时出现，换一个测试用户重新走购买流程
 if (new URLSearchParams(location.search).get("dev") === "1") {
   const devBtn = document.getElementById("devResetBtn");
   if (devBtn) {
