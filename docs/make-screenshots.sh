@@ -15,13 +15,14 @@ cd "$ROOT"
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 PORT="${PAY_PORT:-8787}"
 SHOT_WIDTH=1600
-CROP_HEIGHT=1400
+CROP_HEIGHT=1600
 TMP_DIR="$(mktemp -d)"
 TMP_WEB="$ROOT/web/_shot.html"
+TMP_MAIN="$ROOT/web/_shot_main.html"
 STARTED_SERVER=0
 
 cleanup() {
-  rm -f "$TMP_WEB"
+  rm -f "$TMP_WEB" "$TMP_MAIN"
   rm -rf "$TMP_DIR"
   if [ "$STARTED_SERVER" = "1" ]; then
     kill "$SERVER_PID" 2>/dev/null || true
@@ -78,10 +79,27 @@ shot() {
 }
 
 echo "== 截主工作台 =="
-shot "http://127.0.0.1:${PORT}/" "$TMP_DIR/main.png"
+# 临时页：加载后点一次「格挡弹反」，用 0 削波的干净波形做首图，截完即删
+python3 - "$TMP_MAIN" <<'PY'
+import sys
+from pathlib import Path
+
+target = Path(sys.argv[1])
+html = Path("web/index.html").read_text(encoding="utf-8")
+inject = """<script>
+window.addEventListener('load', () => setTimeout(() => {
+  const target = [...document.querySelectorAll('.event-item')].find(el => el.textContent.includes('格挡弹反'));
+  if (target) target.click();
+}, 400));
+</script>
+</body>"""
+target.write_text(html.replace("</body>", inject, 1), encoding="utf-8")
+PY
+shot "http://127.0.0.1:${PORT}/_shot_main.html" "$TMP_DIR/main.png"
+rm -f "$TMP_MAIN"
 
 echo "== 截导出弹窗 =="
-# 临时页：加载后自动全选 16 个动作并打开导出弹窗，截完即删
+# 临时页：先点「格挡弹反」保持 0 削波，再全选 16 个并打开导出弹窗，截完即删
 python3 - "$TMP_WEB" <<'PY'
 import sys
 from pathlib import Path
@@ -90,8 +108,12 @@ target = Path(sys.argv[1])
 html = Path("web/index.html").read_text(encoding="utf-8")
 inject = """<script>
 window.addEventListener('load', () => setTimeout(() => {
-  document.getElementById('batchAgentBtn').click();
-  document.getElementById('openExportBtn').click();
+  const target = [...document.querySelectorAll('.event-item')].find(el => el.textContent.includes('格挡弹反'));
+  if (target) target.click();
+  setTimeout(() => {
+    document.getElementById('batchAgentBtn').click();
+    document.getElementById('openExportBtn').click();
+  }, 600);
 }, 400));
 </script>
 </body>"""
