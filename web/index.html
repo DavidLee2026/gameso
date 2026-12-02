@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gameso 游声 · PIXEL SFX STUDIO</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%2317231E'/%3E%3Crect x='5' y='9' width='3' height='8' fill='%235CE5A5'/%3E%3Crect x='10' y='5' width='3' height='14' fill='%235CE5A5'/%3E%3Crect x='15' y='8' width='3' height='9' fill='%235CE5A5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -11,28 +12,48 @@
 <div class="app">
   <!-- ==================== HEADER ==================== -->
   <header class="app-header">
-    <div class="brand-group">
-      <div class="brand-logo">
-        <svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="currentColor">
-          <rect x="3" y="8" width="4" height="10"/><rect x="10" y="4" width="4" height="16"/><rect x="17" y="7" width="4" height="11"/>
-        </svg>
+    <div class="header-left">
+      <div class="brand-group">
+        <div class="brand-logo">
+          <svg width="20" height="20" viewBox="0 0 24 24" shape-rendering="crispEdges" fill="currentColor">
+            <rect x="3" y="8" width="4" height="10"/><rect x="10" y="4" width="4" height="16"/><rect x="17" y="7" width="4" height="11"/>
+          </svg>
+        </div>
+        <div class="brand-title">
+          Gameso 游声
+          <span class="brand-sub">PIXEL SFX STUDIO</span>
+        </div>
       </div>
-      <div class="brand-title">
-        Gameso 游声
-        <span class="brand-sub">PIXEL SFX STUDIO</span>
-      </div>
-    </div>
 
-    <div class="mode-tabs">
-      <button class="mode-tab active">动作音效 SFX</button>
-      <button class="mode-tab disabled">场景配乐 BGM <span class="tag-soon">即将上线</span></button>
+      <div class="mode-tabs">
+        <button class="mode-tab active">动作音效 SFX</button>
+        <button class="mode-tab disabled">场景配乐 BGM <span class="tag-soon">即将上线</span></button>
+      </div>
     </div>
 
     <div class="header-actions">
-      <button class="btn btn-ai" id="batchAgentBtn">✨ 一键选用全部 16 个</button>
-      <button class="btn btn-primary" id="openExportBtn" title="6 条以内免费导出；6 条及以上 ¥9.9 一次买断，买断后同一浏览器不再收费">导出音效包</button>
+      <button class="header-link" id="aboutBtn" type="button" title="关于开发者">关于</button>
+      <button class="header-link" id="feedbackBtn" type="button" title="Bug 反馈 / 音效许愿">反馈</button>
+      <span class="header-divider" aria-hidden="true"></span>
+      <button class="btn btn-earlybird" id="earlyBirdBtn" type="button" title="¥9.9 早鸟一次买断，解锁全站音包与未来新增品类">
+        <span class="earlybird-badge">¥9.9</span>
+        <span class="earlybird-text"><strong>早鸟解锁</strong></span>
+      </button>
     </div>
   </header>
+
+  <!-- ==================== WORKSPACE CONTEXT BAR ==================== -->
+  <nav class="game-type-bar" aria-label="游戏类型与批量操作">
+    <div class="game-type-main">
+      <span class="game-type-label">游戏类型</span>
+      <div class="game-type-tabs" id="gameTypeTabs" role="tablist" aria-label="游戏类型"></div>
+    </div>
+    <div class="workspace-actions">
+      <button class="btn btn-ai" id="batchAgentBtn">✨ 一键选用全部 16 个</button>
+      <span class="selection-counter" id="selectionCounter" title="已选 0 / 16" aria-live="polite">已选 0/16</span>
+      <button class="btn btn-primary" id="openExportBtn" title="6 条以内免费导出；6 条及以上 ¥9.9 一次买断，买断后同一浏览器不再收费">导出音效包</button>
+    </div>
+  </nav>
 
   <!-- ==================== EQUAL-HEIGHT WORKSPACE ==================== -->
   <main class="workspace">
@@ -40,14 +61,14 @@
     <!-- LEFT (288 x 564): 16 核心动作一屏全览 -->
     <section class="panel">
       <div class="panel-header">
-        <div class="panel-title">游戏动作库</div>
+        <div class="panel-title" id="libraryTitle">游戏动作库</div>
         <span class="section-tip">点选即出新声</span>
       </div>
 
       <div class="event-scroll" id="eventTree"></div>
 
       <div class="left-footer-tip">
-        <span>已选用标绿 · 点 × 取消</span>
+        <span>已选用标绿 ✓ · 悬停变 × 取消</span>
         <span id="leftHintText">按需选用 · 不限数量</span>
         <button type="button" class="clear-all-btn" id="clearAllBtn">清空全部</button>
       </div>
@@ -66,23 +87,39 @@
       <div class="stage-frame" id="stageWrapper" title="点击舞台切换新变体演示">
         <canvas id="gameCanvas" width="464" height="256"></canvas>
         <div class="stage-hud">
-          <div class="hud-chip">
-            <span>HP</span>
-            <div class="hud-bar"><div class="hud-fill-hp" id="hudHpBar"></div></div>
-            <span id="hudHpText">100</span>
+          <div class="hud-side hud-side-player">
+            <div class="hud-name">骑士</div>
+            <div class="hud-chip">
+              <span>HP</span>
+              <div class="hud-bar"><div class="hud-fill-hp" id="hudPlayerHpBar"></div></div>
+              <span id="hudPlayerHpText">100</span>
+            </div>
+            <div class="hud-chip">
+              <span>MP</span>
+              <div class="hud-bar"><div class="hud-fill-mp" id="hudPlayerMpBar"></div></div>
+              <span id="hudPlayerMpText">100</span>
+            </div>
           </div>
-          <div class="hud-chip">
-            <span>MP</span>
-            <div class="hud-bar"><div class="hud-fill-mp"></div></div>
-            <span>80%</span>
+          <div class="hud-side hud-side-enemy">
+            <div class="hud-name">史莱姆</div>
+            <div class="hud-chip">
+              <span>HP</span>
+              <div class="hud-bar"><div class="hud-fill-enemy-hp" id="hudEnemyHpBar"></div></div>
+              <span id="hudEnemyHpText">100</span>
+            </div>
+            <div class="hud-chip">
+              <span>MP</span>
+              <div class="hud-bar"><div class="hud-fill-enemy-mp" id="hudEnemyMpBar"></div></div>
+              <span id="hudEnemyMpText">100</span>
+            </div>
           </div>
         </div>
       </div>
 
       <div class="stage-toolbar">
         <div style="display: flex; gap: 8px;">
-          <button class="btn btn-primary btn-sm" id="replaySameBtn">▶ 重听当前声</button>
-          <button class="btn btn-secondary btn-sm" id="rerollActionBtn">🎲 换一条</button>
+          <button class="btn btn-primary btn-sm" id="replaySameBtn" title="重听当前声（快捷键 Space）">▶ 重听当前声 <kbd class="keycap" aria-hidden="true">Space</kbd></button>
+          <button class="btn btn-secondary btn-sm" id="rerollActionBtn" title="换一条（快捷键 R）">🎲 换一条 <kbd class="keycap" aria-hidden="true">R</kbd></button>
         </div>
         <span class="section-tip">重听锁定当前波形与音色</span>
       </div>
@@ -116,14 +153,14 @@
       <div class="ai-box">
         <div class="ai-row">
           <div class="ai-input-wrap">
-            <input type="text" class="ai-input" id="aiPromptInput" placeholder="输入听感，如：重剑破甲、清脆金币...">
+            <input type="text" class="ai-input" id="aiPromptInput" placeholder="如：赛博激光剑、史莱姆粘液">
             <button type="button" class="ai-clear" id="aiClearBtn" aria-label="清空输入" title="清空输入" hidden>×</button>
           </div>
           <button class="btn btn-primary btn-sm" id="aiApplyBtn">调音</button>
         </div>
         <div class="vibe-chips" id="vibeChips"></div>
         <div class="ai-parse-banner" id="aiParseBanner">
-          ✦ 当前默认配方：步进噪波 + 下坠方波（可输入「重剑破甲」体验语义重构）
+          ✦ 当前默认配方：步进噪波 + 下坠方波（试试「赛博激光剑」与「史莱姆粘液」的反差）
         </div>
       </div>
 
@@ -238,6 +275,135 @@
   </div>
 </div>
 
+<!-- ==================== ABOUT MODAL ==================== -->
+<div class="modal-backdrop" id="aboutModal">
+  <div class="modal-card modal-info" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="aboutModalTitle">关于开发者 · 独立开发者大维</div>
+        <div class="modal-eyebrow" id="aboutEyebrow">INDIE DEVELOPER · DEV PROFILE</div>
+      </div>
+      <button type="button" class="modal-close" data-close-modal aria-label="关闭关于我弹窗">×</button>
+    </div>
+
+    <p class="info-intro" id="aboutIntro"></p>
+
+    <div class="info-list">
+      <div class="info-row">
+        <span class="info-label">小红书号</span>
+        <span class="info-value mono" id="aboutXhs">独立开发者大维</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">个人主页</span>
+        <a class="info-link mono" id="aboutHomepage" href="https://leerobert.site" target="_blank" rel="noopener">leerobert.site ↗</a>
+      </div>
+    </div>
+
+    <div class="modal-footnote" id="aboutFootnote">工具还在持续迭代，欢迎来主页看看更多独立开发日常。</div>
+  </div>
+</div>
+
+<!-- ==================== FEEDBACK MODAL ==================== -->
+<div class="modal-backdrop" id="feedbackModal">
+  <div class="modal-card modal-info" role="dialog" aria-modal="true" aria-labelledby="feedbackModalTitle">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="feedbackModalTitle">Bug 反馈 &amp; 音效许愿池</div>
+        <div class="modal-eyebrow" id="feedbackEyebrow">BUG REPORT · WISHLIST</div>
+      </div>
+      <button type="button" class="modal-close" data-close-modal aria-label="关闭反馈弹窗">×</button>
+    </div>
+
+    <p class="info-intro" id="feedbackIntro"></p>
+
+    <div class="feedback-grid">
+      <div class="qr-block">
+        <div class="qr-slot">
+          <img id="wechatQrImg" alt="微信联系二维码" hidden>
+          <div class="qr-placeholder" id="wechatQrPlaceholder">
+            <svg width="38" height="38" viewBox="0 0 19 19" shape-rendering="crispEdges" aria-hidden="true">
+              <g fill="currentColor">
+                <path d="M1 1h5v5H1zM3 3h1v1H3zM13 1h5v5h-5zM15 3h1v1h-1zM1 13h5v5H1zM3 15h1v1H3z"/>
+                <path d="M8 1h1v2H8zM10 2h1v1h-1zM8 4h2v1H8zM11 5h2v1h-2zM7 7h2v1H7zM10 7h1v2h-1zM13 7h1v1h-1zM15 8h2v1h-2zM7 10h1v2H7zM9 9h2v1H9zM12 10h1v1h-1zM14 11h2v1h-2zM8 12h2v1H8zM11 13h1v2h-1zM13 14h2v1h-2zM16 13h2v1h-2zM15 15h3v3h-3zM9 16h2v1H9zM12 17h1v1h-1zM7 18h1v1H7z"/>
+              </g>
+            </svg>
+            <span>微信二维码位</span>
+            <small>二维码待上传</small>
+          </div>
+        </div>
+        <div class="qr-caption" id="wechatNote">微信扫码联系，请备注“音效工具”</div>
+      </div>
+      <div class="feedback-side">
+        <div class="info-row">
+          <span class="info-label">联系邮箱</span>
+          <a class="info-link mono" id="feedbackEmail" href="#">待填写（占位）</a>
+        </div>
+        <div class="feedback-note" id="feedbackTip">反馈时附上动作名称、浏览器与复现步骤，我定位会更快。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== EARLY BIRD MODAL ==================== -->
+<div class="modal-backdrop" id="earlyBirdModal">
+  <div class="modal-card modal-info modal-earlybird" role="dialog" aria-modal="true" aria-labelledby="earlyBirdTitle">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="earlyBirdTitle">¥9.9 早鸟解锁全站音包</div>
+        <div class="modal-eyebrow">EARLY BIRD · 一次付费，永久解锁</div>
+      </div>
+      <button type="button" class="modal-close" data-close-modal aria-label="关闭早鸟解锁弹窗">×</button>
+    </div>
+
+    <div class="earlybird-price-row">
+      <div class="price-tag">
+        <span class="price-currency">¥</span><span class="price-number" id="earlyBirdPrice">9.9</span>
+      </div>
+      <div class="price-copy">
+        <strong>早鸟一次买断</strong>
+        <span>当前全部动作音效 + 未来新增品类</span>
+      </div>
+    </div>
+
+    <ul class="benefit-list">
+      <li class="benefit-item">
+        <span class="benefit-mark" aria-hidden="true">✓</span>
+        <span>永久解锁当前全部动作音效预设包，含打包导出能力</span>
+      </li>
+      <li class="benefit-item">
+        <span class="benefit-mark" aria-hidden="true">✓</span>
+        <span>未来新增卡牌 / 沙盒 / 模拟等所有游戏类型预设包，自动包含</span>
+      </li>
+      <li class="benefit-item">
+        <span class="benefit-mark" aria-hidden="true">✓</span>
+        <span>工程化交付：mapping.json + GamesoAudio.cs + CC0 授权书</span>
+      </li>
+      <li class="benefit-item">
+        <span class="benefit-mark" aria-hidden="true">✓</span>
+        <span>一次付费，不按包、不按次、不重复收费</span>
+      </li>
+    </ul>
+
+    <div class="earlybird-actions">
+      <a class="btn btn-primary" id="earlyBirdPayLink" target="_blank" rel="noopener">支付宝支付 ¥9.9</a>
+      <div class="pay-placeholder-hint" id="earlyBirdPayHint"></div>
+    </div>
+
+    <div class="redeem-divider"><span>或使用兑换码解锁</span></div>
+
+    <div class="redeem-row">
+      <input type="text" class="redeem-input" id="redeemInput" placeholder="输入兑换码 / 解锁码" autocomplete="off" spellcheck="false">
+      <button class="btn btn-secondary" id="redeemBtn" type="button">解锁</button>
+    </div>
+    <div class="redeem-status" id="redeemStatus" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="config/game-presets.js"></script>
+<script src="config/site-config.js"></script>
+<script src="config/jingle-presets.js"></script>
 <script src="vendor/jszip.min.js"></script>
 <script src="app.js"></script>
 </body>

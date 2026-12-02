@@ -175,6 +175,7 @@ pitch 音高重心：0.5 到 1.5 之间的小数，1.0 是原样，越大越尖�
 grit 颗粒与厚度：0 到 100 的整数，越大越粗糙厚重。示例 82。
 length 时长衰减：0.5 到 2.0 之间的小数，1.0 是原样，越大尾音越长。示例 0.7 或 1.35。
 action 从给定的 actions 列表里挑最贴合用户描述的一个 id，看不出具体动作时填 null。
+物理打击约束：当 current_action 是 attack、heavy、block、shoot 这类武器/金属/物理打击时，action 只能保持 current_action 或填 null，禁止改成 coin（金币拾取）；suggestions 里也不要出现“金币、金条、叮当、拾取”这类词，除非用户明确要金币声。此时 pitch 尽量落在 0.65 到 1.30，length 不低于 0.85，避免把金属打击调成清脆短促的拾取音。
 reply 用一句话说明你怎么理解这句描述。
 suggestions 给四个更贴合这句描述的中文短标签，每个 2 到 6 个字，互不重复，用于替换界面上的快捷标签。
 
@@ -197,7 +198,7 @@ def ark_model():
     return setting("ARK_MODEL") or setting("ARK_ENDPOINT_ID")
 
 
-def ark_tune(text, current, actions=None):
+def ark_tune(text, current, actions=None, current_action=None):
     """把中文听感描述转成三个滑块的取值。未配置返回 None。"""
     api_key = setting("ARK_API_KEY")
     model = ark_model()
@@ -209,7 +210,7 @@ def ark_tune(text, current, actions=None):
         "model": model,
         "messages": [
             {"role": "system", "content": TUNE_SYSTEM_PROMPT},
-            {"role": "user", "content": json.dumps({"instruction": text, "current": current, "actions": actions}, ensure_ascii=False)},
+            {"role": "user", "content": json.dumps({"instruction": text, "current": current, "current_action": current_action, "actions": actions}, ensure_ascii=False)},
         ],
         "temperature": 0.3,
         "response_format": {"type": "json_object"},
@@ -377,7 +378,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             current = body.get("current") if isinstance(body.get("current"), dict) else {}
             actions = body.get("actions") if isinstance(body.get("actions"), list) else []
-            result = ark_tune(text, current, actions)
+            current_action = str(body.get("current_action", "")).strip() or None
+            result = ark_tune(text, current, actions, current_action)
             if result is None or "error" in result:
                 self.send_json(502, result or {"error": "tune_failed"})
             else:

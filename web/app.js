@@ -11,230 +11,30 @@ function createSeededRandom(seed) {
   };
 }
 
-const rnd = (min, max) => min + Math.random() * (max - min);
-const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+let activeRandom = Math.random;
+const rnd = (min, max) => min + activeRandom() * (max - min);
+const pick = arr => arr[Math.floor(activeRandom() * arr.length)];
+const chance = probability => activeRandom() < probability;
 
 /* ==========================================================================
-   2. 16 核心动作 + 专属 JSFXR 声学参考配方
+   2. 游戏类型与音效预设 —— 数据来自 config/game-presets.js
+      新增游戏类型或音效只改配置文件，页面结构与渲染逻辑不用动。
    ========================================================================== */
-const EVENT_GROUPS = [
-  {
-    id: "combat", label: "战斗 Combat", color: "#D68A54",
-    events: [
-      {
-        id: "attack", label: "普通攻击", recipeDesc: "步进噪波 + 下坠方波 + 高通滤波",
-        vibes: ["标准挥砍", "金属破风", "轻脆刀锋", "连环快斩"],
-        genParams: () => ({
-          wave: pick([0, 1, 3]), baseFreq: rnd(0.28, 0.56), minFreq: 0.05,
-          slide: rnd(-0.55, -0.25), deltaSlide: rnd(-0.15, 0),
-          attack: 0, sustain: rnd(0.03, 0.10), punch: rnd(0.35, 0.65), decay: rnd(0.10, 0.22),
-          duty: rnd(0.2, 0.65), dutySweep: rnd(-0.2, 0.2),
-          arpMod: 0, arpSpeed: 0, vibDepth: 0, vibSpeed: 0,
-          lpFilter: rnd(0.65, 1.0), hpFilter: rnd(0.12, 0.30),
-          phaser: rnd(-0.1, 0.1), phaserSweep: 0, repeat: 0
-        })
-      },
-      {
-        id: "heavy", label: "重击爆炸", recipeDesc: "低频步进噪波 + 相位器 + 低通滚降",
-        vibes: ["重剑破甲", "低频轰击", "震屏巨爆", "闷雷砸地"],
-        genParams: () => ({
-          wave: 3, baseFreq: rnd(0.08, 0.24), minFreq: 0,
-          slide: rnd(-0.35, -0.05), deltaSlide: rnd(-0.1, 0.05),
-          attack: 0, sustain: rnd(0.12, 0.30), punch: rnd(0.5, 0.85), decay: rnd(0.32, 0.58),
-          duty: 0.5, dutySweep: 0,
-          arpMod: 0, arpSpeed: 0, vibDepth: rnd(0, 0.25), vibSpeed: rnd(0, 0.3),
-          lpFilter: rnd(0.35, 0.75), hpFilter: 0,
-          phaser: rnd(-0.35, 0.35), phaserSweep: rnd(-0.25, 0.1), repeat: Math.random() > 0.5 ? rnd(0.3, 0.6) : 0
-        })
-      },
-      {
-        id: "shoot", label: "远程射击", recipeDesc: "可变占空比方波 + 高速下滑扫频",
-        vibes: ["清脆频闪", "破空锐响", "轻快连射", "高频掠过"],
-        genParams: () => ({
-          wave: pick([0, 1]), baseFreq: rnd(0.45, 0.85), minFreq: rnd(0.08, 0.2),
-          slide: rnd(-0.55, -0.22), deltaSlide: rnd(-0.25, -0.05),
-          attack: 0, sustain: rnd(0.08, 0.18), punch: rnd(0.1, 0.35), decay: rnd(0.12, 0.28),
-          duty: rnd(0.15, 0.6), dutySweep: rnd(-0.3, 0.3),
-          arpMod: 0, arpSpeed: 0, vibDepth: 0, vibSpeed: 0,
-          lpFilter: 1.0, hpFilter: rnd(0.05, 0.22), phaser: 0, phaserSweep: 0, repeat: 0
-        })
-      },
-      {
-        id: "block", label: "格挡弹反", recipeDesc: "高频金属方波 + 瞬间上扬琶音",
-        vibes: ["金属格挡", "叮当反弹", "硬质盾撞", "清脆回弹"],
-        genParams: () => ({
-          wave: pick([0, 4]), baseFreq: rnd(0.48, 0.78), minFreq: 0.1,
-          slide: rnd(-0.12, 0.10), deltaSlide: 0,
-          attack: 0, sustain: rnd(0.04, 0.09), punch: rnd(0.4, 0.7), decay: rnd(0.15, 0.32),
-          duty: rnd(0.12, 0.35), dutySweep: 0.15,
-          arpMod: rnd(0.28, 0.55), arpSpeed: rnd(0.68, 0.85),
-          vibDepth: 0, vibSpeed: 0, lpFilter: 1.0, hpFilter: rnd(0.25, 0.45),
-          phaser: 0, phaserSweep: 0, repeat: 0
-        })
-      }
-    ]
-  },
-  {
-    id: "move", label: "移动 Movement", color: "#4B8B6F",
-    events: [
-      {
-        id: "jump", label: "跳跃", recipeDesc: "纯净方波 + 平滑上扬滑音",
-        vibes: ["经典弹跳", "轻盈二段跳", "喷气推进", "短促利落"],
-        genParams: () => ({
-          wave: 0, baseFreq: rnd(0.22, 0.42), minFreq: 0,
-          slide: rnd(0.18, 0.38), deltaSlide: rnd(0, 0.08),
-          attack: 0, sustain: rnd(0.08, 0.20), punch: 0, decay: rnd(0.14, 0.28),
-          duty: rnd(0.22, 0.55), dutySweep: rnd(-0.1, 0.1),
-          arpMod: 0, arpSpeed: 0, vibDepth: 0, vibSpeed: 0,
-          lpFilter: rnd(0.75, 1.0), hpFilter: rnd(0, 0.1), phaser: 0, phaserSweep: 0, repeat: 0
-        })
-      },
-      {
-        id: "land", label: "落地", recipeDesc: "极短促低通滤波闷响",
-        vibes: ["闷响着地", "尘土震颤", "轻巧落定", "重靴砸地"],
-        genParams: () => ({
-          wave: 3, baseFreq: rnd(0.10, 0.22), minFreq: 0,
-          slide: rnd(-0.4, -0.15), deltaSlide: 0,
-          attack: 0, sustain: rnd(0.01, 0.04), punch: rnd(0.3, 0.5), decay: rnd(0.07, 0.14),
-          duty: 0.5, dutySweep: 0, arpMod: 0, arpSpeed: 0, vibDepth: 0, vibSpeed: 0,
-          lpFilter: rnd(0.18, 0.38), hpFilter: 0, phaser: 0, phaserSweep: 0, repeat: 0
-        })
-      },
-      {
-        id: "dash", label: "冲刺闪避", recipeDesc: "高通气流噪波 + 急速扫频",
-        vibes: ["破空疾掠", "气流撕裂", "风声残留", "短促冲刺"],
-        genParams: () => ({
-          wave: 3, baseFreq: rnd(0.45, 0.75), minFreq: 0.1,
-          slide: rnd(-0.35, 0.25), deltaSlide: -0.1,
-          attack: rnd(0.01, 0.04), sustain: rnd(0.05, 0.12), punch: 0.2, decay: rnd(0.12, 0.22),
-          duty: 0.5, dutySweep: 0, arpMod: 0, arpSpeed: 0, vibDepth: 0, vibSpeed: 0,
-          lpFilter: 0.9, hpFilter: rnd(0.35, 0.60), phaser: rnd(0.1, 0.3), phaserSweep: -0.2, repeat: 0
-        })
-      },
-      {
-        id: "footstep", label: "脚步奔跑", recipeDesc: "极短低频噪波 + 快速衰减",
-        vibes: ["轻快脚步", "沙土摩擦", "厚重踏步", "草叶沙响"],
-        genParams: () => ({
-          wave: 3, baseFreq: rnd(0.10, 0.20), minFreq: 0,
-          slide: rnd(-0.24, -0.10), deltaSlide: 0,
-          attack: 0, sustain: rnd(0.004, 0.014), punch: rnd(0.15, 0.35), decay: rnd(0.04, 0.09),
-          duty: 0.5, dutySweep: 0, arpMod: 0, arpSpeed: 0, vibDepth: 0, vibSpeed: 0,
-          lpFilter: rnd(0.18, 0.36), hpFilter: 0, phaser: 0, phaserSweep: 0, repeat: 0
-        })
-      }
-    ]
-  },
-  {
-    id: "magic", label: "状态与魔法 MAGIC", color: "#8E78B8",
-    events: [
-      {
-        id: "magic", label: "魔法释放", recipeDesc: "三角/正弦波 + 强颤音 + 相位扫频",
-        vibes: ["奥术嗡鸣", "咏唱升调", "秘法迸发", "幽紫回响"],
-        genParams: () => ({
-          wave: pick([2, 4, 0]), baseFreq: rnd(0.32, 0.62), minFreq: 0.08,
-          slide: rnd(-0.18, 0.22), deltaSlide: rnd(-0.08, 0.08),
-          attack: rnd(0.02, 0.08), sustain: rnd(0.18, 0.34), punch: rnd(0.15, 0.4), decay: rnd(0.25, 0.48),
-          duty: rnd(0.3, 0.6), dutySweep: 0.2,
-          arpMod: Math.random() > 0.4 ? rnd(0.15, 0.4) : 0, arpSpeed: rnd(0.45, 0.7),
-          vibDepth: rnd(0.25, 0.6), vibSpeed: rnd(0.35, 0.7),
-          lpFilter: rnd(0.65, 1.0), hpFilter: 0.05, phaser: rnd(0.15, 0.4), phaserSweep: rnd(-0.2, 0.2), repeat: 0
-        })
-      },
-      {
-        id: "heal", label: "治疗回复", recipeDesc: "温暖正弦波 + 上行琶音 + 轻柔颤音",
-        vibes: ["温暖回升", "柔和泛音", "泉涌清亮", "圣光扩散"],
-        genParams: () => ({
-          wave: pick([2, 4]), baseFreq: rnd(0.38, 0.56), minFreq: 0,
-          slide: rnd(0.08, 0.22), deltaSlide: 0,
-          attack: rnd(0.04, 0.10), sustain: rnd(0.18, 0.32), punch: 0, decay: rnd(0.28, 0.46),
-          duty: 0.5, dutySweep: 0, arpMod: rnd(0.22, 0.42), arpSpeed: rnd(0.48, 0.68),
-          vibDepth: rnd(0.12, 0.28), vibSpeed: rnd(0.3, 0.55),
-          lpFilter: 0.9, hpFilter: 0, phaser: 0, phaserSweep: 0, repeat: 0
-        })
-      },
-      {
-        id: "hurt", label: "角色受伤", recipeDesc: "锯齿/噪波混合 + 陡峭下坠",
-        vibes: ["短促痛呼", "沉闷受击", "尖锐刺入", "闷哼倒退"],
-        genParams: () => ({
-          wave: pick([1, 3]), baseFreq: rnd(0.26, 0.52), minFreq: 0.04,
-          slide: rnd(-0.65, -0.32), deltaSlide: -0.1,
-          attack: 0, sustain: rnd(0.04, 0.10), punch: rnd(0.45, 0.75), decay: rnd(0.12, 0.24),
-          duty: rnd(0.2, 0.5), dutySweep: 0, arpMod: 0, arpSpeed: 0, vibDepth: 0, vibSpeed: 0,
-          lpFilter: rnd(0.55, 0.95), hpFilter: rnd(0.08, 0.2), phaser: 0, phaserSweep: 0, repeat: 0
-        })
-      },
-      {
-        id: "death", label: "角色阵亡", recipeDesc: "低频下行长滑音 + 缓慢崩解",
-        vibes: ["长音下坠", "崩解消散", "悲壮收尾", "沉重落幕"],
-        genParams: () => ({
-          wave: pick([1, 3]), baseFreq: rnd(0.34, 0.52), minFreq: 0,
-          slide: rnd(-0.56, -0.34), deltaSlide: rnd(-0.12, -0.04),
-          attack: 0, sustain: rnd(0.20, 0.36), punch: rnd(0.10, 0.30), decay: rnd(0.45, 0.75),
-          duty: rnd(0.3, 0.5), dutySweep: 0, arpMod: 0, arpSpeed: 0, vibDepth: rnd(0, 0.2), vibSpeed: rnd(0.2, 0.4),
-          lpFilter: rnd(0.38, 0.68), hpFilter: 0, phaser: 0, phaserSweep: 0, repeat: 0
-        })
-      }
-    ]
-  },
-  {
-    id: "feedback", label: "反馈与界面 FEEDBACK", color: "#D2A83E",
-    events: [
-      {
-        id: "coin", label: "金币拾取", recipeDesc: "8-Bit 方波 + 二段上行琶音跳频",
-        vibes: ["双音叮当", "宝石高音", "街机加分", "温暖提示"],
-        genParams: () => ({
-          wave: 0, baseFreq: rnd(0.52, 0.78), minFreq: 0, slide: 0, deltaSlide: 0,
-          attack: 0, sustain: rnd(0.04, 0.12), punch: rnd(0.25, 0.55), decay: rnd(0.18, 0.38),
-          duty: rnd(0.35, 0.55), dutySweep: 0,
-          arpMod: rnd(0.28, 0.55), arpSpeed: rnd(0.55, 0.75),
-          vibDepth: 0, vibSpeed: 0, lpFilter: 1.0, hpFilter: 0, phaser: 0, phaserSweep: 0, repeat: 0
-        })
-      },
-      {
-        id: "powerup", label: "升级开箱", recipeDesc: "方波上行滑音 + 高频重触发闪烁",
-        vibes: ["升级号角", "金色上扬", "光环扩散", "华丽收束"],
-        genParams: () => ({
-          wave: pick([0, 4]), baseFreq: rnd(0.26, 0.48), minFreq: 0,
-          slide: rnd(0.16, 0.36), deltaSlide: 0.04,
-          attack: 0, sustain: rnd(0.18, 0.34), punch: rnd(0.2, 0.45), decay: rnd(0.22, 0.42),
-          duty: rnd(0.25, 0.55), dutySweep: 0.15,
-          arpMod: rnd(0.25, 0.5), arpSpeed: rnd(0.45, 0.65),
-          vibDepth: rnd(0.08, 0.22), vibSpeed: rnd(0.4, 0.65),
-          lpFilter: 1.0, hpFilter: 0, phaser: 0, phaserSweep: 0, repeat: rnd(0.42, 0.68)
-        })
-      },
-      {
-        id: "kill", label: "怪物击杀", recipeDesc: "噪波爆点 + 快速下坠 + 短促闪烁",
-        vibes: ["清脆击杀", "爆点收束", "爽快终结", "砰然消散"],
-        genParams: () => ({
-          wave: 3, baseFreq: rnd(0.42, 0.70), minFreq: 0.05,
-          slide: rnd(-0.50, -0.20), deltaSlide: -0.08,
-          attack: 0, sustain: rnd(0.02, 0.06), punch: rnd(0.50, 0.80), decay: rnd(0.10, 0.22),
-          duty: 0.5, dutySweep: 0, arpMod: rnd(0, 0.25), arpSpeed: rnd(0.50, 0.70),
-          vibDepth: 0, vibSpeed: 0,
-          lpFilter: rnd(0.70, 1.0), hpFilter: rnd(0.15, 0.35), phaser: 0, phaserSweep: 0, repeat: 0
-        })
-      },
-      {
-        id: "ui", label: "UI 按钮确认", recipeDesc: "极短方波 + 单段上行跳频",
-        vibes: ["清脆确认", "8-Bit 点击", "轻快选择", "界面反馈"],
-        genParams: () => ({
-          wave: 0, baseFreq: rnd(0.55, 0.80), minFreq: 0, slide: 0, deltaSlide: 0,
-          attack: 0, sustain: rnd(0.015, 0.040), punch: rnd(0.10, 0.30), decay: rnd(0.04, 0.09),
-          duty: 0.25, dutySweep: 0, arpMod: rnd(0.30, 0.50), arpSpeed: rnd(0.70, 0.90),
-          vibDepth: 0, vibSpeed: 0, lpFilter: 1.0, hpFilter: 0, phaser: 0, phaserSweep: 0, repeat: 0
-        })
-      }
-    ]
-  }
-];
+const GAME_PRESET_CONFIG = window.GAMESO_GAME_PRESETS || {};
+const GAME_TYPES = Array.isArray(GAME_PRESET_CONFIG.gameTypes) ? GAME_PRESET_CONFIG.gameTypes : [];
+let activeGameType = GAME_TYPES.find(t => t.id === GAME_PRESET_CONFIG.defaultType) || GAME_TYPES[0] || null;
+let EVENT_GROUPS = activeGameType && Array.isArray(activeGameType.groups) ? activeGameType.groups : [];
+const ALL_EVENT_GROUPS = GAME_TYPES.flatMap(t => (Array.isArray(t.groups) ? t.groups : []));
+const JINGLE_PRESETS = Array.isArray(window.GAMESO_JINGLES) ? window.GAMESO_JINGLES : [];
 
 function findEvent(id) {
-  for (const g of EVENT_GROUPS) {
-    const ev = g.events.find(e => e.id === id);
+  for (const g of ALL_EVENT_GROUPS) {
+    const ev = (g.events || []).find(e => e.id === id);
     if (ev) return { group: g, ev };
   }
-  return { group: EVENT_GROUPS[0], ev: EVENT_GROUPS[0].events[0] };
+  const group = EVENT_GROUPS[0] || ALL_EVENT_GROUPS[0];
+  if (group && group.events && group.events[0]) return { group, ev: group.events[0] };
+  return { group: { id: "combat", label: "战斗 Combat", color: "#D68A54", events: [] }, ev: { id: "attack", label: "普通攻击", vibes: [], genParams: () => ({}) } };
 }
 
 /* ==========================================================================
@@ -396,10 +196,137 @@ function playCachedPCM(samples) {
 }
 
 /* ==========================================================================
+   3.1 RPG 彩蛋：原创方波序列合成
+   ========================================================================== */
+function getJingleById(id) {
+  return JINGLE_PRESETS.find(item => item.id === id) || null;
+}
+
+function detectJingle(text) {
+  const raw = String(text || "").trim().toLowerCase();
+  if (!raw) return null;
+  const compact = raw.replace(/[\s，。！？!?、,.]/g, "");
+  for (const preset of JINGLE_PRESETS) {
+    if ((preset.exact || []).some(word => compact === String(word).toLowerCase())) return preset;
+    if ((preset.keywords || []).some(word => raw.includes(String(word).toLowerCase()))) return preset;
+  }
+  return null;
+}
+
+function clearJingleState() {
+  state.jingleId = null;
+  state.jingleLabel = "";
+  state.jingleNotes = null;
+}
+
+function setJingleState(preset, notesOverride = null) {
+  state.jingleId = preset ? preset.id : null;
+  state.jingleLabel = preset ? (preset.label || preset.id) : "";
+  state.jingleNotes = preset ? (Array.isArray(notesOverride) ? notesOverride : preset.notes) : null;
+}
+
+function synthesizeJingle(notes) {
+  const list = Array.isArray(notes)
+    ? notes.filter(note => note && Number.isFinite(note.freq) && Number.isFinite(note.dur) && note.dur > 0)
+    : [];
+  const safe = list.length ? list : [{ freq: 523.25, dur: 0.25 }];
+  const totalDuration = safe.reduce((sum, note) => sum + note.dur, 0);
+  const totalSamples = Math.max(1, Math.ceil(totalDuration * BASE_RATE));
+  const buffer = new Float32Array(totalSamples);
+  let offset = 0;
+
+  for (const note of safe) {
+    const len = Math.max(1, Math.floor(note.dur * BASE_RATE));
+    const attack = Math.max(1, Math.floor(0.004 * BASE_RATE));
+    const release = Math.max(1, Math.floor(Math.min(0.05, note.dur * 0.45) * BASE_RATE));
+    for (let i = 0; i < len && offset + i < totalSamples; i++) {
+      const phase = ((i / BASE_RATE) * note.freq) % 1;
+      const square = phase < 0.5 ? 1 : -1;
+      let env = 1;
+      if (i < attack) env = i / attack;
+      else if (i > len - release) env = Math.max(0, (len - i) / release);
+      env *= 1 - 0.12 * (i / len);
+      buffer[offset + i] = square * env;
+    }
+    offset += len;
+  }
+
+  let peak = 0;
+  for (let i = 0; i < buffer.length; i++) peak = Math.max(peak, Math.abs(buffer[i]));
+  const gain = peak > 0 ? 0.82 / peak : 1;
+  let clipped = 0;
+  let maxPeak = 0.0001;
+  for (let i = 0; i < buffer.length; i++) {
+    let sample = buffer[i] * gain;
+    if (sample > 0.86) sample = 0.86 + (sample - 0.86) * 0.18;
+    if (sample < -0.86) sample = -0.86 + (sample + 0.86) * 0.18;
+    if (Math.abs(sample) >= 0.98) clipped++;
+    sample = Math.max(-0.95, Math.min(0.95, sample));
+    buffer[i] = sample;
+    if (Math.abs(sample) > maxPeak) maxPeak = Math.abs(sample);
+  }
+
+  return {
+    samples: buffer,
+    sampleCount: buffer.length,
+    duration: buffer.length / BASE_RATE,
+    peakDb: (20 * Math.log10(maxPeak)).toFixed(1),
+    clipped
+  };
+}
+
+function playJingle(preset, text) {
+  if (!preset) return;
+  cancelPendingTune();
+  setJingleState(preset);
+  state.seed = 0;
+  state.variantNum += 1;
+  state.mod = { pitch: 1.0, grit: 10, len: 1.0 };
+  state.currentAudio = synthesizeJingle(preset.notes);
+  computeCachedWaveformBars(state.currentAudio.samples);
+  syncSliders();
+  updateTelemetryUI();
+  updateStatusPill();
+  document.getElementById("aiPromptInput").value = text;
+  syncAiClear();
+  flashAiBanner(`✦ ${preset.tip}`);
+  document.getElementById("agentStep1").textContent = `策划 Agent：识别 RPG 彩蛋「${preset.label}」`;
+  document.getElementById("agentStep2").textContent = `合成 Agent：${preset.notes.length} 音符方波序列 · 本地即时合成`;
+  playCachedPCM(state.currentAudio.samples);
+  triggerStageAnim(preset.anim || "powerup");
+}
+
+function restoreJingle(bound, ev, shouldPlay = true) {
+  const preset = getJingleById(bound.jingleId);
+  const notes = (preset && preset.notes) || (Array.isArray(bound.jingleNotes) ? bound.jingleNotes : null);
+  if (!notes || !notes.length) return false;
+  setJingleState(preset || { id: bound.jingleId, label: bound.jingleLabel || "RPG 彩蛋" }, notes);
+  state.seed = 0;
+  state.variantNum = 1;
+  state.mod = { pitch: 1.0, grit: 10, len: 1.0 };
+  state.currentAudio = synthesizeJingle(notes);
+  computeCachedWaveformBars(state.currentAudio.samples);
+  syncSliders();
+  updateTelemetryUI();
+  updateStatusPill();
+  document.getElementById("currentEventTitle").textContent = ev.label;
+  document.getElementById("aiParseBanner").textContent = `✦ 已恢复「${ev.label}」选用的 RPG 旋律：${state.jingleLabel}`;
+  renderVibeChips(ev.vibes);
+  renderEventTree();
+  if (shouldPlay) {
+    playCachedPCM(state.currentAudio.samples);
+    triggerStageAnim((preset && preset.anim) || "powerup");
+  }
+  return true;
+}
+
+/* ==========================================================================
    4. 状态管理
    ========================================================================== */
+const DEFAULT_EVENT_ID = (EVENT_GROUPS[0] && EVENT_GROUPS[0].events[0]) ? EVENT_GROUPS[0].events[0].id : "attack";
+
 const state = {
-  selectedEventId: "attack",
+  selectedEventId: DEFAULT_EVENT_ID,
   variantNum: 1,
   seed: 4092,
   baseParams: null,
@@ -407,6 +334,18 @@ const state = {
   exportSpec: { rate: 44100, bit: 16, gainDb: 0 },
   currentAudio: null,
   cachedBars: [],
+  mp: 100,
+  mpMax: 100,
+  mpRegenPauseUntil: 0,
+  playerHp: 100,
+  playerHpMax: 100,
+  enemyMp: 100,
+  enemyMpMax: 100,
+  enemyHpMax: 100,
+  enemyMpRegenPauseUntil: 0,
+  jingleId: null,
+  jingleLabel: "",
+  jingleNotes: null,
   boundMap: {},
   anim: { active: false, type: "attack", t: 0, enemyHp: 100, floatText: "" }
 };
@@ -426,8 +365,21 @@ function loadBoundMap() {
     const data = JSON.parse(raw);
     if (!data || typeof data !== "object" || Array.isArray(data)) return;
     const restored = {};
+    const knownIds = new Set(ALL_EVENT_GROUPS.flatMap(group => (group.events || []).map(ev => ev.id)));
     for (const [id, entry] of Object.entries(data)) {
+      if (!knownIds.has(id)) continue; // 配置里已删除的动作不再恢复，避免导出时回退成别的音效
       if (!entry || typeof entry !== "object") continue;
+      if (entry.jingleId) {
+        const preset = getJingleById(entry.jingleId);
+        const notes = (preset && preset.notes) || (Array.isArray(entry.jingleNotes) ? entry.jingleNotes : null);
+        if (!notes || !notes.length) continue;
+        restored[id] = {
+          jingleId: entry.jingleId,
+          jingleLabel: entry.jingleLabel || (preset && preset.label) || entry.jingleId,
+          jingleNotes: notes
+        };
+        continue;
+      }
       if (!entry.baseParams || typeof entry.baseParams !== "object") continue;
       restored[id] = {
         baseParams: { ...entry.baseParams },
@@ -925,8 +877,24 @@ function renderStage(now) {
       ctx.fillStyle = "#E6B93D"; ctx.fillRect(heroX + 13 - cw / 2, cy, cw, 14);
       ctx.fillStyle = "#FFF7D6"; ctx.fillRect(heroX + 13 - cw / 4, cy + 3, cw / 2, 8);
     } else if (type === "hurt") {
-      heroX = 118 - Math.sin(t * Math.PI) * 18; knightOpts.hurt = t < 0.65;
-    } else if (type === "powerup") {
+      const lunge = Math.sin(t * Math.PI);
+      enemyX = 304 - lunge * 136;
+      enemyY = 190 - lunge * 12;
+      heroX = 118 - lunge * 18;
+      knightOpts.hurt = t < 0.65;
+      if (t > 0.18 && t < 0.82) {
+        ctx.fillStyle = "rgba(255, 254, 248, 0.62)";
+        ctx.fillRect(enemyX + 28 + (1 - t) * 18, enemyY + 18, 6, 3);
+        ctx.fillRect(enemyX + 28 + (1 - t) * 30, enemyY + 13, 4, 2);
+      }
+      if (t > 0.42) {
+        const flash = Math.max(0, 1 - (t - 0.42) / 0.28);
+        ctx.fillStyle = `rgba(255, 229, 143, ${(0.85 * flash).toFixed(2)})`;
+        ctx.fillRect(heroX + 24, heroY + 8, 4, 4);
+        ctx.fillRect(heroX + 17, heroY - 2, 3, 3);
+        ctx.fillRect(heroX + 30, heroY + 2, 3, 3);
+      }
+    } else if (type === "powerup" || type === "victory") {
       ctx.fillStyle = "rgba(242, 211, 107, 0.38)"; ctx.fillRect(heroX - 4, heroY - 36, 36, 78);
       ctx.fillStyle = "#FFF4B8";
       ctx.fillRect(heroX + 2, heroY - 10 - t*26, 3, 3);
@@ -966,12 +934,13 @@ function renderStage(now) {
     }
 
     if (state.anim.floatText) {
-      const fColor = (type === "heal" || type === "powerup" || type === "ui") ? "#67E8A5" : "#FF8A7A";
+      const fColor = (type === "heal" || type === "powerup" || type === "victory" || type === "ui") ? "#67E8A5" : "#FF8A7A";
+      const heroSideText = type === "hurt" || type === "death" || type === "heal" || type === "powerup" || type === "victory" || type === "ui";
       drawPixelFloatText(
         ctx,
         state.anim.floatText,
-        (type === "hurt" || type === "death" ? heroX : enemyX) + 2,
-        enemyY - 14 - t * 22,
+        (heroSideText ? heroX : enemyX) + 2,
+        (heroSideText ? heroY - 20 : enemyY - 14) - t * 22,
         fColor
       );
     }
@@ -996,24 +965,92 @@ function renderStage(now) {
 /* ==========================================================================
    7. 音频渲染 vs 纯重听分离
    ========================================================================== */
-function triggerStageAnim(overrideAnimType = null) {
+const MP_COST_MAGIC = 25;
+const MP_COST_HEAL = 15;
+const MP_REGEN_PER_SEC = 5;
+let enemyRespawnTimer = null;
+
+function scheduleEnemyRespawn() {
+  clearTimeout(enemyRespawnTimer);
+  enemyRespawnTimer = setTimeout(() => {
+    state.anim.enemyHp = state.enemyHpMax;
+    state.enemyMp = state.enemyMpMax;
+    updateHudBars();
+  }, 700);
+}
+
+function setHudBar(barId, textId, value, max) {
+  const bar = document.getElementById(barId);
+  const text = document.getElementById(textId);
+  if (!bar || !text) return;
+  const ratio = Math.max(0, Math.min(1, value / Math.max(1, max)));
+  bar.style.width = `${(ratio * 100).toFixed(1)}%`;
+  bar.classList.toggle("is-low", ratio < 0.25);
+  text.textContent = `${Math.round(value)}`;
+}
+
+function updateHudBars() {
+  setHudBar("hudPlayerHpBar", "hudPlayerHpText", state.playerHp, state.playerHpMax);
+  setHudBar("hudPlayerMpBar", "hudPlayerMpText", state.mp, state.mpMax);
+  setHudBar("hudEnemyHpBar", "hudEnemyHpText", state.anim.enemyHp, state.enemyHpMax);
+  setHudBar("hudEnemyMpBar", "hudEnemyMpText", state.enemyMp, state.enemyMpMax);
+}
+
+function spendMp(amount) {
+  state.mp = Math.max(0, Math.min(state.mpMax, state.mp - amount));
+  state.mpRegenPauseUntil = Date.now() + 1200;
+  updateHudBars();
+}
+
+function spendEnemyMp(amount) {
+  state.enemyMp = Math.max(0, Math.min(state.enemyMpMax, state.enemyMp - amount));
+  state.enemyMpRegenPauseUntil = Date.now() + 1000;
+  updateHudBars();
+}
+
+function triggerStageAnim(overrideAnimType = null, options = {}) {
   const animType = overrideAnimType || state.selectedEventId;
   state.anim.active = true; state.anim.type = animType; state.anim.t = 0;
+
+  clearTimeout(enemyRespawnTimer);
+  enemyRespawnTimer = null;
+  if (state.anim.enemyHp <= 0 && animType !== "kill") {
+    state.anim.enemyHp = state.enemyHpMax;
+    state.enemyMp = state.enemyMpMax;
+  }
+
+  if (options.spendMp !== false) {
+    if (animType === "magic") spendMp(MP_COST_MAGIC);
+    else if (animType === "heal") spendMp(MP_COST_HEAL);
+  }
 
   if (["attack", "heavy", "shoot", "magic"].includes(animType)) {
     const dmg = animType === "heavy" ? 36 : 16;
     state.anim.floatText = `-${dmg}`;
-    state.anim.enemyHp = state.anim.enemyHp <= dmg ? 100 : state.anim.enemyHp - dmg;
-  } else if (animType === "heal") { state.anim.floatText = "+25 HP"; state.anim.enemyHp = 100; }
-  else if (animType === "powerup") state.anim.floatText = "LEVEL UP!";
-  else if (animType === "hurt") state.anim.floatText = "-12";
-  else if (animType === "death") state.anim.floatText = "K.O.";
-  else if (animType === "kill") { state.anim.floatText = "击杀 +1"; state.anim.enemyHp = 0; }
-  else if (animType === "ui") state.anim.floatText = "OK";
+    state.anim.enemyHp = state.anim.enemyHp <= dmg ? state.enemyHpMax : state.anim.enemyHp - dmg;
+  } else if (animType === "heal") {
+    const beforeHeal = state.playerHp;
+    state.playerHp = Math.min(state.playerHpMax, state.playerHp + 25);
+    const healed = Math.round(state.playerHp - beforeHeal);
+    state.anim.floatText = healed > 0 ? `+${healed} HP` : "HP FULL";
+  } else if (animType === "powerup") state.anim.floatText = "LEVEL UP!";
+  else if (animType === "victory") state.anim.floatText = "VICTORY!";
+  else if (animType === "hurt") {
+    state.anim.floatText = "-12";
+    state.playerHp = Math.max(0, state.playerHp - 12);
+    spendEnemyMp(10);
+  } else if (animType === "death") {
+    state.anim.floatText = "K.O.";
+    state.playerHp = 0;
+  } else if (animType === "kill") {
+    state.anim.floatText = "击杀 +1";
+    state.anim.enemyHp = 0;
+    state.enemyMp = 0;
+    scheduleEnemyRespawn();
+  } else if (animType === "ui") state.anim.floatText = "OK";
   else state.anim.floatText = "";
 
-  document.getElementById("hudHpBar").style.width = `${state.anim.enemyHp}%`;
-  document.getElementById("hudHpText").textContent = `${state.anim.enemyHp}`;
+  updateHudBars();
 
   const start = performance.now();
   function step(now) {
@@ -1039,11 +1076,16 @@ function updateTelemetryUI() {
   clipEl.title = clipped > 0 ? `${clipped} 处削波，建议降低颗粒或时长` : "无削波";
   document.getElementById("scopeMetaText").textContent =
     `${duration.toFixed(2)}s · ${rate/1000}kHz ${bit}-bit`;
-  document.getElementById("scopeSeedText").textContent = `Seed #${state.seed}`;
+  document.getElementById("scopeSeedText").textContent = state.jingleId
+    ? `JINGLE · ${state.jingleLabel}`
+    : `Seed #${state.seed}`;
   document.getElementById("agentStep3").textContent = `质检 Agent：峰值 ${peakDb}dBFS · Clipped: ${clipped} · ${kb}kB`;
 }
 
-function synthesizeAndPlay(customLog = null, overrideAnimType = null) {
+function synthesizeAndPlay(customLog = null, overrideAnimType = null, options = {}) {
+  const hadJingle = Boolean(state.jingleId);
+  clearJingleState();
+  if (hadJingle && !state.seed) state.seed = Math.floor(1000 + Math.random() * 8999);
   const { ev } = findEvent(state.selectedEventId);
   state.currentAudio = synthesizeJSFXR(state.baseParams, state.mod, state.seed);
   computeCachedWaveformBars(state.currentAudio.samples);
@@ -1058,19 +1100,28 @@ function synthesizeAndPlay(customLog = null, overrideAnimType = null) {
   }
 
   playCachedPCM(state.currentAudio.samples);
-  triggerStageAnim(overrideAnimType);
+  triggerStageAnim(overrideAnimType, { spendMp: options.spendMp !== false });
+  updateStatusPill();
 }
 
 function replayCurrentSound() {
   if (!state.currentAudio) return;
   playCachedPCM(state.currentAudio.samples);
-  triggerStageAnim();
+  const jingle = state.jingleId ? getJingleById(state.jingleId) : null;
+  triggerStageAnim(jingle ? (jingle.anim || "powerup") : null);
 }
 
 function rollNewSoundForEvent(eventId, isSameClick, options = {}) {
+  cancelPendingTune();
   const { ev } = findEvent(eventId);
   const bound = state.boundMap[eventId];
   state.selectedEventId = eventId;
+
+  if (bound && !isSameClick && bound.jingleId) {
+    restoreJingle(bound, ev, options.play !== false);
+    return;
+  }
+  clearJingleState();
 
   if (bound && !isSameClick) {
     state.baseParams = { ...bound.baseParams };
@@ -1113,14 +1164,35 @@ function renderVibeChips(list) {
     btn.className = "vibe-chip";
     btn.dataset.vibe = word;
     btn.textContent = word;
-    btn.onclick = () => applyAiIntent(word);
-    let hoverTimer = null;
-    btn.addEventListener("mouseenter", () => {
-      hoverTimer = setTimeout(() => prefetchTune(word), 200);
-    });
-    btn.addEventListener("mouseleave", () => clearTimeout(hoverTimer));
+    btn.onclick = () => applyLocalTagIntent(word);
     box.appendChild(btn);
   });
+}
+
+function cancelPendingTune() {
+  tuneSeq += 1;
+  if (tuneAbort) {
+    tuneAbort.abort();
+    tuneAbort = null;
+  }
+}
+
+function hashText(text) {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function applyLocalTagIntent(rawText) {
+  const text = String(rawText || "").trim();
+  if (!text) return;
+  cancelPendingTune();
+  const seed = 1000 + (hashText(`${state.selectedEventId}:${text}`) % 8999);
+  applyAiIntentLocal(text, { deterministic: true, seed });
+  flashAiBanner(`✦ 本地预设「${text}」已应用，听感固定可复现`);
 }
 
 function flashAiBanner(text) {
@@ -1132,10 +1204,9 @@ function flashAiBanner(text) {
   setTimeout(() => banner.classList.remove("flash"), 380);
 }
 
-const TUNE_CACHE_KEY = "gameso_tune_cache_v1";
+const TUNE_CACHE_KEY = "gameso_tune_cache_v2";
 const TUNE_CACHE_LIMIT = 80;
 const tuneCache = new Map();
-const prefetching = new Set();
 let tuneAbort = null;
 let tuneSeq = 0;
 
@@ -1173,6 +1244,7 @@ function tunePayload(text) {
   return JSON.stringify({
     text,
     current: { pitch: state.mod.pitch, grit: state.mod.grit, length: state.mod.len },
+    current_action: state.selectedEventId,
     actions: EVENT_GROUPS.flatMap(group => group.events.map(ev => ({ id: ev.id, label: ev.label })))
   });
 }
@@ -1207,27 +1279,8 @@ function cacheTune(text, remote) {
   saveTuneCache();
 }
 
-async function prefetchTune(text) {
-  if (!PAY_API_BASE || !text) return;
-  const key = tuneKey(text);
-  if (tuneCache.has(key) || prefetching.has(key)) return;
-  prefetching.add(key);
-  try {
-    const res = await fetch(`${PAY_API_BASE}/api/tune`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: tunePayload(text)
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    if (isValidTune(data)) {
-      tuneCache.set(key, data);
-      saveTuneCache();
-    }
-  } catch (err) {} finally {
-    prefetching.delete(key);
-  }
-}
+/* 路演固定曲目：命中后只走本地配方，不再请求模型精调，保证现场听感稳定。 */
+const FIXED_DEMO_PROMPTS = new Set(["赛博激光剑", "史莱姆粘液"]);
 
 const ACTION_KEYWORDS = [
   ["coin", ["金币", "硬币", "钱币", "拾取", "叮当"]],
@@ -1262,29 +1315,49 @@ function switchActionForTuning(targetId) {
   return true;
 }
 
+const PHYSICAL_ACTIONS = new Set(["attack", "heavy", "block", "shoot"]);
+
+function acceptRemoteAction(action) {
+  if (!action) return action;
+  // 物理打击类不接受模型把动作改成金币拾取，避免金属声被换成叮铃金币声
+  if (PHYSICAL_ACTIONS.has(state.selectedEventId) && action === "coin") return null;
+  return action;
+}
+
 function applyRemoteTune(text, remote) {
   document.getElementById("aiPromptInput").value = text;
   syncAiClear();
-  const switched = switchActionForTuning(remote.action);
+  const acceptedAction = acceptRemoteAction(remote.action);
+  const blockedSwitch = Boolean(remote.action) && !acceptedAction;
+  const switched = switchActionForTuning(acceptedAction);
   state.mod = { pitch: remote.pitch, grit: remote.grit, len: remote.length };
   syncSliders();
   updateStatusPill();
-  if (Array.isArray(remote.suggestions) && remote.suggestions.filter(Boolean).length) {
+  if (!blockedSwitch && Array.isArray(remote.suggestions) && remote.suggestions.filter(Boolean).length) {
     renderVibeChips(remote.suggestions);
   }
   const targetLabel = findEvent(state.selectedEventId).ev.label;
-  flashAiBanner(switched
-    ? `✦ 已切到「${targetLabel}」并精调：${remote.reply || "三个滑块已按描述调整"}`
-    : `✦ AI 精调「${text}」：${remote.reply || "三个滑块已按描述调整"}`);
+  flashAiBanner(blockedSwitch
+    ? `✦ 已保留「${targetLabel}」的金属底子，只精调参数，不换动作`
+    : switched
+      ? `✦ 已切到「${targetLabel}」并精调：${remote.reply || "三个滑块已按描述调整"}`
+      : `✦ AI 精调「${text}」：${remote.reply || "三个滑块已按描述调整"}`);
   synthesizeAndPlay({
     step1: `策划 Agent：语义拆解「${text}」→ 声学特征矩阵`,
     step2: `合成 Agent：Pitch ${remote.pitch}x / Grit ${remote.grit}% / Len ${remote.length}x`
-  }, null);
+  }, null, { spendMp: false });
 }
 
 async function applyAiIntent(rawText) {
   const text = String(rawText || "").trim();
   if (!text) return;
+  cancelPendingTune();
+
+  const jingle = detectJingle(text);
+  if (jingle) {
+    playJingle(jingle, text);
+    return;
+  }
 
   const cached = tuneCache.get(tuneKey(text));
   if (cached) {
@@ -1298,6 +1371,13 @@ async function applyAiIntent(rawText) {
     flashAiBanner(`✦ 已按描述切到「${findEvent(state.selectedEventId).ev.label}」，正在调音`);
   }
   applyAiIntentLocal(text);
+
+  const demoKey = text.replace(/[，。！？!?、\s]/g, "");
+  if (FIXED_DEMO_PROMPTS.has(demoKey)) {
+    flashAiBanner(`✦ 演示固定曲目「${text}」：本地配方已锁定，现场听感稳定`);
+    return;
+  }
+
   const seqAt = ++tuneSeq;
   flashAiBanner(`✦ 已按本地规则调好「${text}」，AI 正在精调…`);
 
@@ -1307,11 +1387,25 @@ async function applyAiIntent(rawText) {
   applyRemoteTune(text, remote);
 }
 
-function applyAiIntentLocal(rawText) {
+function applyAiIntentLocal(rawText, options = {}) {
   const text = rawText.trim();
   if (!text) return;
   document.getElementById("aiPromptInput").value = text;
   syncAiClear();
+  clearJingleState();
+
+  const deterministic = Boolean(options.deterministic);
+  const seedBase = Number.isFinite(options.seed) ? options.seed : 1;
+  const localRandom = deterministic ? createSeededRandom(seedBase) : Math.random;
+
+  // 快捷标签用固定种子重生成基础配方，保证同一点击每次都是同一条声音
+  if (deterministic) {
+    const { ev } = findEvent(state.selectedEventId);
+    const previousRandom = activeRandom;
+    activeRandom = createSeededRandom(seedBase);
+    state.baseParams = ev.genParams();
+    activeRandom = previousRandom;
+  }
 
   const t = text.toLowerCase();
   let parseSummary = "";
@@ -1333,6 +1427,36 @@ function applyAiIntentLocal(rawText) {
     parseSummary = `✦ 已解析「${text}」：低频重劈冲击 + 金属破甲瞬态碎裂`;
     paramDetail = `Pitch 0.65x / Grit 95% / Len 1.30x + 相位器`;
     animOverride = "heavy";
+  } else if (t.includes("赛博") || t.includes("激光") || t.includes("电子")) {
+    state.baseParams = {
+      wave: 1, baseFreq: 0.74, minFreq: 0.18,
+      slide: 0.14, deltaSlide: 0.05,
+      attack: 0, sustain: 0.18, punch: 0.48, decay: 0.35,
+      duty: 0.35, dutySweep: 0.12,
+      arpMod: 0.58, arpSpeed: 0.88,
+      vibDepth: 0.06, vibSpeed: 0.75,
+      lpFilter: 1.0, hpFilter: 0.14,
+      phaser: 0.36, phaserSweep: 0.22, repeat: 0
+    };
+    state.mod = { pitch: 1.45, grit: 30, len: 1.10 };
+    parseSummary = `✦ 已解析「${text}」：高频锯齿激光 + 快速上扬琶音，电子感拉满`;
+    paramDetail = `Pitch 1.45x / 锯齿轮廓 / 快速琶音`;
+    animOverride = "shoot";
+  } else if (t.includes("史莱姆") || t.includes("粘液") || t.includes("黏")) {
+    state.baseParams = {
+      wave: 3, baseFreq: 0.14, minFreq: 0,
+      slide: -0.16, deltaSlide: -0.06,
+      attack: 0.02, sustain: 0.24, punch: 0.10, decay: 0.45,
+      duty: 0.5, dutySweep: 0,
+      arpMod: 0, arpSpeed: 0,
+      vibDepth: 0.20, vibSpeed: 0.35,
+      lpFilter: 0.40, hpFilter: 0.02,
+      phaser: -0.20, phaserSweep: 0, repeat: 0.25
+    };
+    state.mod = { pitch: 0.70, grit: 50, len: 1.30 };
+    parseSummary = `✦ 已解析「${text}」：低频黏稠下坠 + 相位器湿滑包裹`;
+    paramDetail = `Pitch 0.70x / Grit 50% / 相位器`;
+    animOverride = "kill";
   } else if (t.includes("沉") || t.includes("重") || t.includes("炸")) {
     state.baseParams.lpFilter = 0.50;
     state.baseParams.punch = 0.82;
@@ -1362,13 +1486,13 @@ function applyAiIntentLocal(rawText) {
     paramDetail = `Len 0.55x / 瞬态裁剪`;
   } else {
     state.baseParams.phaser = 0.22;
-    state.mod.pitch = +(0.85 + Math.random() * 0.4).toFixed(2);
-    state.mod.grit = Math.round(40 + Math.random() * 45);
+    state.mod.pitch = +(0.85 + localRandom() * 0.4).toFixed(2);
+    state.mod.grit = Math.round(40 + localRandom() * 45);
     parseSummary = `✦ 已解析「${text}」：AI 语义映射到当前动作声学变体`;
     paramDetail = `Pitch ${state.mod.pitch}x / Grit ${state.mod.grit}%`;
   }
 
-  state.seed = Math.floor(1000 + Math.random() * 8999);
+  state.seed = deterministic ? seedBase : Math.floor(1000 + Math.random() * 8999);
   state.variantNum += 1;
   syncSliders();
   updateStatusPill();
@@ -1377,14 +1501,128 @@ function applyAiIntentLocal(rawText) {
   synthesizeAndPlay({
     step1: `策划 Agent：语义拆解「${text}」→ 声学特征矩阵`,
     step2: `合成 Agent：重构参数 (${paramDetail})`
-  }, animOverride);
+  }, animOverride, { spendMp: false });
 }
 
 /* ==========================================================================
    9. UI 渲染与交互事件绑定
    ========================================================================== */
+let lastBoundFlashId = null;
+let counterInitialized = false;
+
+function updateSelectionCounter() {
+  const counter = document.getElementById("selectionCounter");
+  const btn = document.getElementById("batchAgentBtn");
+  const total = EVENT_GROUPS.reduce((sum, group) => sum + (group.events ? group.events.length : 0), 0);
+  const selected = EVENT_GROUPS.reduce((sum, group) => {
+    return sum + (group.events || []).filter(ev => Boolean(state.boundMap[ev.id])).length;
+  }, 0);
+  const complete = total > 0 && selected === total;
+
+  if (counter) {
+    const prev = counter.dataset.count;
+    counter.textContent = complete ? `已选 ${selected}/${total} ✓` : `已选 ${selected}/${total}`;
+    counter.dataset.count = String(selected);
+    counter.title = `已选 ${selected} / ${total}`;
+    counter.classList.toggle("is-complete", complete);
+    if (prev !== undefined && prev !== String(selected)) {
+      counter.classList.remove("pop");
+      void counter.offsetWidth;
+      counter.classList.add("pop");
+    }
+    if (counterInitialized && complete && prev !== String(selected) && lastBoundFlashId !== "__all__") {
+      showToast(`整套 ${total} 条动作已集齐，可以导出音效包了`);
+    }
+  }
+  counterInitialized = true;
+  if (btn) {
+    btn.textContent = `✨ 一键选用全部 ${total} 个`;
+    btn.setAttribute("aria-label", `一键选用全部 ${total} 个动作，当前已选 ${selected} 个`);
+  }
+}
+
+function renderGameTypeTabs() {
+  const tabs = document.getElementById("gameTypeTabs");
+  if (!tabs) return;
+  tabs.innerHTML = "";
+  GAME_TYPES.forEach(type => {
+    const isActive = Boolean(activeGameType) && type.id === activeGameType.id;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `game-type-tab${isActive ? " is-active" : ""}${type.ready ? "" : " is-soon"}`;
+    btn.setAttribute("role", "tab");
+    btn.setAttribute("aria-selected", String(isActive));
+    if (!type.ready) btn.setAttribute("aria-label", `${type.label}（敬请期待）`);
+
+    const label = document.createElement("span");
+    label.textContent = type.label;
+    btn.appendChild(label);
+    if (!type.ready) {
+      const badge = document.createElement("span");
+      badge.className = "tab-soon";
+      badge.textContent = type.badge || "敬请期待";
+      btn.appendChild(badge);
+    }
+    btn.onclick = () => selectGameType(type.id);
+    tabs.appendChild(btn);
+  });
+
+  const libraryTitle = document.getElementById("libraryTitle");
+  if (libraryTitle && activeGameType) libraryTitle.textContent = activeGameType.libraryTitle || "游戏动作库";
+  updateSelectionCounter();
+}
+
+function selectGameType(typeId) {
+  const type = GAME_TYPES.find(t => t.id === typeId);
+  if (!type) return;
+
+  if (!type.ready) {
+    showToast(type.comingSoonTip || "正在调优中，欢迎在反馈区许愿");
+    const feedbackBtn = document.getElementById("feedbackBtn");
+    if (feedbackBtn) {
+      feedbackBtn.classList.add("attention");
+      setTimeout(() => feedbackBtn.classList.remove("attention"), 1400);
+    }
+    return;
+  }
+
+  if (activeGameType && type.id === activeGameType.id) return;
+  cancelPendingTune();
+  const nextGroups = Array.isArray(type.groups) ? type.groups : [];
+  const first = nextGroups[0] && nextGroups[0].events[0];
+  if (!first) {
+    showToast("这个品类的音效还在整理中");
+    return;
+  }
+  activeGameType = type;
+  EVENT_GROUPS = nextGroups;
+  clearJingleState();
+
+  state.selectedEventId = first.id;
+  state.variantNum = 1;
+  state.seed = Math.floor(1000 + Math.random() * 8999);
+  state.mod = { pitch: 1.0, grit: 60, len: 1.0 };
+  state.baseParams = first.genParams();
+  clearTimeout(enemyRespawnTimer);
+  enemyRespawnTimer = null;
+  state.anim = { active: false, type: first.id, t: 0, enemyHp: state.enemyHpMax, floatText: "" };
+  state.enemyMp = state.enemyMpMax;
+
+  renderGameTypeTabs();
+  renderEventTree();
+  document.getElementById("currentEventTitle").textContent = first.label;
+  document.getElementById("aiParseBanner").textContent = `✦ 已切到「${first.label}」，点左侧动作即可试听新品类`;
+  renderVibeChips(first.vibes || DEFAULT_VIBES);
+  syncSliders();
+  updateStatusPill();
+  updateExportButtonLabel();
+  synthesizeAndPlay(null, null, { spendMp: false });
+}
+
 function renderEventTree() {
   const box = document.getElementById("eventTree");
+  const flashId = lastBoundFlashId;
+  lastBoundFlashId = null;
   box.innerHTML = "";
   EVENT_GROUPS.forEach(group => {
     const block = document.createElement("div");
@@ -1395,9 +1633,10 @@ function renderEventTree() {
       const el = document.createElement("div");
       const active = ev.id === state.selectedEventId;
       const bound = Boolean(state.boundMap[ev.id]);
-      el.className = `event-item ${active ? "is-active" : ""} ${bound ? "is-bound" : ""}`;
+      const justBound = bound && (flashId === ev.id || flashId === "__all__");
+      el.className = `event-item ${active ? "is-active" : ""} ${bound ? "is-bound" : ""} ${justBound ? "just-bound" : ""}`;
       el.innerHTML = `<span class="ev-label">${ev.label}</span>
-        <span class="ev-tail">${bound ? '<button type="button" class="event-unbind" title="已选用，点此取消">×</button>' : ''}</span>`;
+        <span class="ev-tail">${bound ? '<button type="button" class="event-unbind" title="已选用，点此取消" aria-label="已选用，点此取消"><span class="unbind-check" aria-hidden="true">✓</span><span class="unbind-cross" aria-hidden="true">×</span></button>' : ''}</span>`;
       el.onclick = () => rollNewSoundForEvent(ev.id, active);
       const unbindBtn = el.querySelector(".event-unbind");
       if (unbindBtn) {
@@ -1415,6 +1654,7 @@ function updateExportButtonLabel() {
   document.getElementById("openExportBtn").textContent = n > 0 ? `导出音效包 (${n})` : `导出音效包`;
   const footer = document.querySelector(".left-footer-tip");
   if (footer) footer.classList.toggle("has-bound", n > 0);
+  updateSelectionCounter();
 }
 
 function unbindEvent(eventId) {
@@ -1437,10 +1677,12 @@ function clearAllBound() {
 
 function updateStatusPill() {
   const bound = state.boundMap[state.selectedEventId];
-  const matchesSaved = Boolean(bound) && bound.seed === state.seed;
+  const matchesSaved = Boolean(bound) && (state.jingleId
+    ? bound.jingleId === state.jingleId
+    : !bound.jingleId && bound.seed === state.seed);
   const pill = document.getElementById("bindStatusBadge");
   pill.className = `status-pill ${matchesSaved ? "bound" : "draft"}`;
-  pill.textContent = matchesSaved ? "已选用" : `试听变体 #${state.variantNum}`;
+  pill.textContent = matchesSaved ? "已选用" : (state.jingleId ? "RPG 彩蛋" : `试听变体 #${state.variantNum}`);
 
   const bindBtn = document.getElementById("bindEventBtn");
   if (bindBtn) {
@@ -1469,7 +1711,7 @@ function syncSliders() {
     state.mod.len = Number(document.getElementById("sliderLen").value);
     syncSliders();
   };
-  el.onchange = () => synthesizeAndPlay();
+  el.onchange = () => synthesizeAndPlay(null, null, { spendMp: false });
 });
 
 const aiInputEl = document.getElementById("aiPromptInput");
@@ -1499,12 +1741,16 @@ document.getElementById("aiPromptInput").onkeydown = e => {
 renderVibeChips(findEvent(state.selectedEventId).ev.vibes);
 
 document.getElementById("scopeSeedText").onclick = async () => {
-  const text = String(state.seed);
+  const text = state.jingleId || String(state.seed);
   try {
     await navigator.clipboard.writeText(text);
-    flashAiBanner(`✦ 已复制 Seed #${text}，粘回可复现同一条`);
+    flashAiBanner(state.jingleId
+      ? `✦ 已复制彩蛋编号 ${text}`
+      : `✦ 已复制 Seed #${text}，粘回可复现同一条`);
   } catch (err) {
-    flashAiBanner(`✦ 当前 Seed #${text}（浏览器未授权剪贴板，请手动记下）`);
+    flashAiBanner(state.jingleId
+      ? `✦ 当前彩蛋：${text}（浏览器未授权剪贴板，请手动记下）`
+      : `✦ 当前 Seed #${text}（浏览器未授权剪贴板，请手动记下）`);
   }
 };
 
@@ -1544,13 +1790,17 @@ document.getElementById("clearAllBtn").onclick = () => {
 };
 
 document.getElementById("bindEventBtn").onclick = () => {
-  state.boundMap[state.selectedEventId] = { baseParams: { ...state.baseParams }, mod: { ...state.mod }, seed: state.seed };
+  lastBoundFlashId = state.selectedEventId;
+  state.boundMap[state.selectedEventId] = state.jingleId
+    ? { jingleId: state.jingleId, jingleLabel: state.jingleLabel, jingleNotes: state.jingleNotes }
+    : { baseParams: { ...state.baseParams }, mod: { ...state.mod }, seed: state.seed };
   saveBoundMap();
   updateExportButtonLabel(); updateStatusPill(); renderEventTree();
   replayCurrentSound();
 };
 
 document.getElementById("batchAgentBtn").onclick = () => {
+  lastBoundFlashId = "__all__";
   const allIds = EVENT_GROUPS.flatMap(group => group.events.map(ev => ev.id));
   allIds.forEach(id => {
     const { ev } = findEvent(id);
@@ -1723,6 +1973,21 @@ function collectExportItems() {
   return list.map(id => {
     const { ev, group } = findEvent(id);
     const bound = state.boundMap[id];
+    const jingleId = (bound && bound.jingleId) || (!bound ? state.jingleId : null);
+    if (jingleId) {
+      const preset = getJingleById(jingleId);
+      const notes = (preset && preset.notes)
+        || (bound && Array.isArray(bound.jingleNotes) ? bound.jingleNotes : null)
+        || state.jingleNotes
+        || [];
+      const recipe = {
+        kind: "jingle",
+        jingleId,
+        label: (preset && preset.label) || (bound && bound.jingleLabel) || "RPG 彩蛋",
+        notes
+      };
+      return { id, label: ev.label, group: group.label, recipe, audio: synthesizeJingle(notes) };
+    }
     const recipe = bound || { baseParams: { ...state.baseParams }, mod: { ...state.mod }, seed: state.seed };
     const audio = synthesizeJSFXR(recipe.baseParams, recipe.mod, recipe.seed);
     return { id, label: ev.label, group: group.label, recipe, audio };
@@ -1794,7 +2059,8 @@ function buildReadme(manifest) {
     "  4. 代码里调用 GetComponent<GamesoAudio>().Play(\"attack\") 即可。",
     "",
     "为什么能复现",
-    "  每条音效由 mapping.json 里的 params + mod + seed 决定，同一组参数在 Gameso 里重跑得到同一条波形。",
+    "  普通音效由 mapping.json 里的 params + mod + seed 决定；RPG 彩蛋由 jingle_id + notes 决定。",
+    "  同一组数据在 Gameso 里重跑，得到同一条波形。",
     ""
   ].join("\n");
 }
@@ -1804,7 +2070,7 @@ function buildLicense() {
     "Gameso 游声 音效包授权说明",
     "======================",
     "",
-    "本包内 WAV 由 Gameso 程序化合成引擎在本地生成，合成内核基于 jsfxr（UNLICENSE，等同公有领域）。",
+    "本包内 WAV 由 Gameso 程序化合成引擎在本地生成；常规音效基于 jsfxr（UNLICENSE，等同公有领域），RPG 彩蛋使用本地方波序列合成器。",
     "随包发布的音频按 CC0 1.0 提供给购买者：可商用、可修改、可再分发，无需署名。",
     "",
     "包内不含第三方采样素材，也不含 AI 生成音乐的版权链路。",
@@ -1831,9 +2097,12 @@ async function buildExportZip() {
       group: item.group,
       file: `wav/${fileName}`,
       duration_ms: Math.round(item.audio.duration * 1000),
-      seed: item.recipe.seed,
-      params: item.recipe.baseParams,
-      mod: item.recipe.mod
+      kind: item.recipe.kind || "jsfxr",
+      seed: item.recipe.seed ?? null,
+      params: item.recipe.baseParams || null,
+      mod: item.recipe.mod || null,
+      jingle_id: item.recipe.jingleId || null,
+      notes: item.recipe.notes || null
     });
   }
 
@@ -1876,6 +2145,23 @@ function setLicensed(on) {
     if (on) localStorage.setItem(LICENSED_KEY, "1");
     else localStorage.removeItem(LICENSED_KEY);
   } catch (err) {}
+}
+
+/* 早鸟全站解锁：复用打包买断的权益位，同时单独记一个标记，
+   以后新增游戏类型时可以直接用它判断是否已解锁全站。 */
+const EARLY_BIRD_CONFIG = (window.GAMESO_SITE_CONFIG && window.GAMESO_SITE_CONFIG.earlyBird) || {};
+const EARLY_BIRD_STORAGE_KEY = EARLY_BIRD_CONFIG.storageKey || "gameso_earlybird_unlocked_v1";
+
+function isEarlyBirdUnlocked() {
+  if (isLicensed()) return true;
+  try { return localStorage.getItem(EARLY_BIRD_STORAGE_KEY) === "1"; } catch (err) { return false; }
+}
+
+function unlockEarlyBird() {
+  setLicensed(true);
+  try { localStorage.setItem(EARLY_BIRD_STORAGE_KEY, "1"); } catch (err) {}
+  refreshEarlyBirdState();
+  refreshExportPreview();
 }
 
 const FREE_EXPORT_MAX = 5;
@@ -1982,6 +2268,20 @@ async function handlePayAndDownload() {
     return;
   }
 
+  // 本地已买断（含早鸟解锁码）时直接打包，不再向服务端重复要购买入口。
+  if (isLicensed()) {
+    resetPayPanel();
+    setPayMode(true);
+    btn.disabled = true;
+    try {
+      await downloadPack();
+    } finally {
+      btn.disabled = false;
+      refreshExportPreview();
+    }
+    return;
+  }
+
   resetPayPanel();
   setPayMode(true);
   setPayStatus("正在获取购买入口…");
@@ -2002,7 +2302,7 @@ async function handlePayAndDownload() {
     renderPayError(err);
   } finally {
     btn.disabled = false;
-    btn.textContent = "支付宝支付 ¥9.9 · 解锁工程化打包";
+    refreshExportPreview();
   }
 }
 
@@ -2023,6 +2323,234 @@ if (new URLSearchParams(location.search).get("dev") === "1") {
   }
 }
 
+/* ==========================================================================
+   12. 关于我 / Bug 反馈 / 早鸟解锁
+   ========================================================================== */
+const SITE_CONFIG = window.GAMESO_SITE_CONFIG || {};
+const DEV_INFO = SITE_CONFIG.developer || {};
+const FEEDBACK_INFO = SITE_CONFIG.feedback || {};
+
+let toastTimer = null;
+function showToast(message) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 3000);
+}
+
+function openModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add("open");
+  document.body.classList.add("has-modal");
+  const closeBtn = el.querySelector(".modal-close");
+  if (closeBtn) setTimeout(() => closeBtn.focus(), 30);
+}
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (id === "exportModal") stopPayPolling();
+  el.classList.remove("open");
+  if (!document.querySelector(".modal-backdrop.open")) document.body.classList.remove("has-modal");
+}
+
+function setText(id, value) {
+  if (!value) return;
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
+function initSiteInfoModals() {
+  setText("aboutModalTitle", DEV_INFO.title);
+  setText("aboutEyebrow", DEV_INFO.eyebrow);
+  setText("aboutIntro", DEV_INFO.intro);
+  setText("aboutXhs", DEV_INFO.xiaohongshu);
+  setText("aboutFootnote", DEV_INFO.footnote);
+
+  const homepage = document.getElementById("aboutHomepage");
+  if (homepage && DEV_INFO.homepage) {
+    homepage.href = DEV_INFO.homepage;
+    homepage.textContent = `${DEV_INFO.homepageLabel || DEV_INFO.homepage} ↗`;
+  }
+
+  setText("feedbackModalTitle", FEEDBACK_INFO.title);
+  setText("feedbackEyebrow", FEEDBACK_INFO.eyebrow);
+  setText("feedbackIntro", FEEDBACK_INFO.intro);
+  setText("wechatNote", FEEDBACK_INFO.wechatNote);
+  setText("feedbackTip", FEEDBACK_INFO.tip);
+
+  const qrImg = document.getElementById("wechatQrImg");
+  const qrPlaceholder = document.getElementById("wechatQrPlaceholder");
+  if (qrImg && qrPlaceholder) {
+    if (FEEDBACK_INFO.wechatQr) {
+      qrImg.onload = () => { qrImg.hidden = false; qrPlaceholder.hidden = true; };
+      qrImg.onerror = () => { qrImg.hidden = true; qrPlaceholder.hidden = false; };
+      qrImg.src = FEEDBACK_INFO.wechatQr;
+    } else {
+      qrImg.hidden = true;
+      qrPlaceholder.hidden = false;
+    }
+  }
+
+  const email = document.getElementById("feedbackEmail");
+  if (email) {
+    if (FEEDBACK_INFO.email) {
+      email.href = `mailto:${FEEDBACK_INFO.email}`;
+      email.textContent = FEEDBACK_INFO.email;
+      email.classList.remove("is-placeholder");
+    } else {
+      email.href = "#";
+      email.textContent = "待填写（占位）";
+      email.classList.add("is-placeholder");
+      email.onclick = e => {
+        e.preventDefault();
+        showToast("邮箱还没填，先在微信里联系我吧");
+      };
+    }
+  }
+
+  setText("earlyBirdPrice", EARLY_BIRD_CONFIG.price || "9.9");
+}
+
+function refreshEarlyBirdState() {
+  const unlocked = isEarlyBirdUnlocked();
+  const entry = document.getElementById("earlyBirdBtn");
+  if (entry) {
+    entry.classList.toggle("is-unlocked", unlocked);
+    const badge = entry.querySelector(".earlybird-badge");
+    const strong = entry.querySelector(".earlybird-text strong");
+    if (badge) badge.textContent = unlocked ? "✓" : `¥${EARLY_BIRD_CONFIG.price || "9.9"}`;
+    if (strong) strong.textContent = unlocked ? "全站音包已解锁" : "早鸟解锁";
+  }
+
+  const payLink = document.getElementById("earlyBirdPayLink");
+  const hint = document.getElementById("earlyBirdPayHint");
+  if (!payLink) return;
+
+  const payUrl = String(EARLY_BIRD_CONFIG.payUrl || "").trim();
+  if (unlocked) {
+    payLink.removeAttribute("href");
+    payLink.removeAttribute("target");
+    payLink.textContent = "已解锁全站音包";
+    payLink.classList.remove("is-pending");
+    payLink.classList.add("is-disabled");
+    payLink.setAttribute("aria-disabled", "true");
+    if (hint) hint.textContent = "当前浏览器已解锁，导出不再收费，未来新增品类也会自动包含。";
+  } else if (payUrl) {
+    payLink.href = payUrl;
+    payLink.target = "_blank";
+    payLink.textContent = `支付宝支付 ¥${EARLY_BIRD_CONFIG.price || "9.9"}`;
+    payLink.classList.remove("is-disabled", "is-pending");
+    payLink.removeAttribute("aria-disabled");
+    if (hint) hint.textContent = "付款完成后回到本页，输入开发者发放的解锁码即可解锁。";
+  } else {
+    payLink.removeAttribute("href");
+    payLink.textContent = `支付宝支付 ¥${EARLY_BIRD_CONFIG.price || "9.9"}（待接入）`;
+    payLink.classList.remove("is-disabled");
+    payLink.classList.add("is-pending");
+    payLink.removeAttribute("aria-disabled");
+    if (hint) hint.textContent = "收款链接还没接入，先用解锁码跑通流程。";
+  }
+}
+
+function openEarlyBirdModal() {
+  const status = document.getElementById("redeemStatus");
+  if (status) {
+    status.textContent = "";
+    status.className = "redeem-status";
+  }
+  refreshEarlyBirdState();
+  openModal("earlyBirdModal");
+}
+
+function redeemEarlyBirdCode() {
+  const input = document.getElementById("redeemInput");
+  const status = document.getElementById("redeemStatus");
+  if (!input || !status) return;
+  const raw = input.value.trim();
+  if (!raw) {
+    status.textContent = "先输入兑换码 / 解锁码。";
+    status.className = "redeem-status is-error";
+    input.focus();
+    return;
+  }
+  const codes = Array.isArray(EARLY_BIRD_CONFIG.unlockCodes) ? EARLY_BIRD_CONFIG.unlockCodes : [];
+  const hit = codes.some(code => String(code).trim().toUpperCase() === raw.toUpperCase());
+  if (!hit) {
+    status.textContent = "兑换码不对，检查一下大小写，或通过微信联系开发者。";
+    status.className = "redeem-status is-error";
+    return;
+  }
+  unlockEarlyBird();
+  status.textContent = "解锁成功：全站音包已开通，导出不再收费。";
+  status.className = "redeem-status is-success";
+  input.value = "";
+  showToast("解锁成功，全站音包已开通");
+}
+
+document.getElementById("aboutBtn").onclick = () => openModal("aboutModal");
+document.getElementById("feedbackBtn").onclick = () => openModal("feedbackModal");
+document.getElementById("earlyBirdBtn").onclick = openEarlyBirdModal;
+document.getElementById("redeemBtn").onclick = redeemEarlyBirdCode;
+document.getElementById("redeemInput").onkeydown = e => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    redeemEarlyBirdCode();
+  }
+};
+document.getElementById("earlyBirdPayLink").onclick = e => {
+  if (isEarlyBirdUnlocked()) {
+    e.preventDefault();
+    return;
+  }
+  if (!String(EARLY_BIRD_CONFIG.payUrl || "").trim()) {
+    e.preventDefault();
+    showToast("收款链接还没接入，先用解锁码跑通流程");
+  }
+};
+
+document.querySelectorAll("[data-close-modal]").forEach(btn => {
+  btn.onclick = () => {
+    const backdrop = btn.closest(".modal-backdrop");
+    if (backdrop) closeModal(backdrop.id);
+  };
+});
+
+document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+  backdrop.addEventListener("click", e => {
+    if (e.target !== backdrop) return;
+    closeModal(backdrop.id);
+  });
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  const open = document.querySelector(".modal-backdrop.open");
+  if (open) closeModal(open.id);
+});
+
+function isTextEntryTarget(target) {
+  if (!target) return false;
+  const tag = (target.tagName || "").toLowerCase();
+  return tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable;
+}
+
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (document.querySelector(".modal-backdrop.open")) return;
+  if (isTextEntryTarget(e.target)) return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    replayCurrentSound();
+  } else if (e.key === "r" || e.key === "R") {
+    e.preventDefault();
+    rollNewSoundForEvent(state.selectedEventId, true);
+  }
+});
+
 document.getElementById("recheckBtn").onclick = () => recheckEntitlement(false);
 document.getElementById("openExportBtn").onclick = () => {
   resetPayPanel();
@@ -2038,14 +2566,33 @@ document.getElementById("payAndDownloadBtn").onclick = handlePayAndDownload;
 window.__gameso = { buildExportZip, requestAccess, downloadPack };
 
 // 初始化
-state.baseParams = findEvent("attack").ev.genParams();
+const initialEvent = findEvent(state.selectedEventId);
+state.selectedEventId = initialEvent.ev.id;
+state.baseParams = initialEvent.ev.genParams();
 state.currentAudio = synthesizeJSFXR(state.baseParams, state.mod, state.seed);
 computeCachedWaveformBars(state.currentAudio.samples);
 loadTuneCache();
 loadBoundMap();
+initSiteInfoModals();
+refreshEarlyBirdState();
+updateHudBars();
+setInterval(() => {
+  let changed = false;
+  if (state.mp < state.mpMax && Date.now() >= state.mpRegenPauseUntil) {
+    state.mp = Math.min(state.mpMax, state.mp + MP_REGEN_PER_SEC);
+    changed = true;
+  }
+  if (state.enemyMp < state.enemyMpMax && Date.now() >= state.enemyMpRegenPauseUntil) {
+    state.enemyMp = Math.min(state.enemyMpMax, state.enemyMp + 3);
+    changed = true;
+  }
+  if (changed) updateHudBars();
+}, 1000);
+renderGameTypeTabs();
 updateExportButtonLabel();
 updateStatusPill();
 renderEventTree();
+renderVibeChips(initialEvent.ev.vibes || DEFAULT_VIBES);
 syncSliders();
 updateTelemetryUI();
 drawOscilloscope(0);
