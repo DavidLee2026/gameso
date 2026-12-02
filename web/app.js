@@ -699,6 +699,21 @@ function drawHiBitSlime(ctx, x, y, bounce, isHit) {
   }
 }
 
+function drawPixelBeam(ctx, x1, y1, x2, y2, color) {
+  const steps = Math.max(8, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 2));
+  for (let i = 0; i <= steps; i++) {
+    const k = i / steps;
+    const x = Math.round(x1 + (x2 - x1) * k);
+    const y = Math.round(y1 + (y2 - y1) * k);
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, 2, 2);
+    if (i % 2 === 0) {
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+}
+
 function drawPixelFloatText(ctx, text, x, y, color) {
   ctx.font = "bold 13px 'Courier New', monospace";
   ctx.fillStyle = "#1E2A24";
@@ -803,6 +818,7 @@ function renderStage(now) {
   const idleBob = Math.sin(now / 340) > 0 ? 1 : 0;
   let heroX = 118, heroY = 168 + idleBob, enemyX = 304, enemyY = 190;
   let knightOpts = { slash: false, hurt: false, scaleX: 1, scaleY: 1 }, enemyHit = false;
+  let giantSlime = null;
 
   if (state.anim.active) {
     const t = state.anim.t, type = state.anim.type;
@@ -864,12 +880,57 @@ function renderStage(now) {
       ctx.fillStyle = "#8E78B8"; ctx.fillRect(mx, heroY + 12, 16, 16);
       ctx.fillStyle = "#F3EDFF"; ctx.fillRect(mx + 4, heroY + 16, 8, 8);
       enemyHit = t > 0.74;
+    } else if (type === "laser") {
+      enemyHit = t > 0.2 && t < 0.88;
+      const beamAlpha = Math.min(1, t * 6) * Math.min(1, (1 - t) * 8);
+      for (let i = 0; i < 7; i++) {
+        const sx = heroX + 16 + (i % 3) * 4;
+        const sy = heroY + 2 + i * 4.4;
+        const ex = enemyX + 6 + (i % 2) * 7;
+        const ey = enemyY - 2 + i * 4.4;
+        ctx.globalAlpha = Math.max(0, beamAlpha * (0.62 + 0.38 * Math.abs(Math.sin(t * 12 + i))));
+        drawPixelBeam(ctx, sx, sy, ex, ey, i % 2 ? "#F2D36B" : "#FFE58F");
+      }
+      ctx.globalAlpha = 1;
+      if (t > 0.18) {
+        ctx.fillStyle = "#FFE58F";
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.25 + t * 5;
+          ctx.fillRect(enemyX + 10 + Math.cos(a) * 10, enemyY + 8 + Math.sin(a) * 8, 3, 3);
+        }
+      }
     } else if (type === "heal") {
       ctx.fillStyle = "rgba(92, 229, 165, 0.22)";
       ctx.fillRect(heroX - 2, heroY - 26, 32, 68);
       ctx.fillStyle = "#5CE5A5";
       ctx.fillRect(heroX + 12, heroY - 12 - t * 24, 4, 12);
       ctx.fillRect(heroX + 8, heroY - 8 - t * 24, 12, 4);
+    } else if (type === "slime_drop") {
+      const fall = Math.min(1, t / 0.62);
+      const eased = fall * fall;
+      const targetY = heroY - 30;
+      const squash = Math.max(0, (t - 0.62) / 0.38);
+      giantSlime = {
+        x: heroX - 32,
+        y: -100 + eased * (targetY + 100),
+        sx: 3.5 + squash * 1.1,
+        sy: Math.max(0.55, 3.5 - squash * 1.0),
+        alpha: Math.max(0, 1 - squash * 0.9)
+      };
+      if (t < 0.62) {
+        const shadow = Math.min(1, t / 0.62);
+        ctx.fillStyle = `rgba(28, 42, 35, ${(0.12 + shadow * 0.22).toFixed(2)})`;
+        ctx.fillRect(heroX - 24 + shadow * 12, 206, 64 - shadow * 24, 4);
+      }
+      knightOpts.hurt = t > 0.62;
+      if (t > 0.62) {
+        ctx.fillStyle = "rgba(255,254,248,0.8)";
+        ctx.fillRect(heroX - 16, 204, 10, 4);
+        ctx.fillRect(heroX + 24, 204, 10, 4);
+        ctx.fillStyle = "#FFE58F";
+        ctx.fillRect(heroX - 6, 196, 4, 4);
+        ctx.fillRect(heroX + 30, 198, 4, 4);
+      }
     } else if (type === "coin") {
       const cy = heroY - 14 - Math.sin(t * Math.PI) * 34;
       const cw = Math.max(4, Math.abs(Math.cos(t * Math.PI * 3)) * 12);
@@ -935,7 +996,7 @@ function renderStage(now) {
 
     if (state.anim.floatText) {
       const fColor = (type === "heal" || type === "powerup" || type === "victory" || type === "ui") ? "#67E8A5" : "#FF8A7A";
-      const heroSideText = type === "hurt" || type === "death" || type === "heal" || type === "powerup" || type === "victory" || type === "ui";
+      const heroSideText = type === "hurt" || type === "death" || type === "heal" || type === "powerup" || type === "victory" || type === "ui" || type === "slime_drop";
       drawPixelFloatText(
         ctx,
         state.anim.floatText,
@@ -947,8 +1008,19 @@ function renderStage(now) {
   }
 
   drawHiBitKnight(ctx, heroX, heroY, knightOpts);
-  const slimeGone = state.anim.active && state.anim.type === "kill" && state.anim.t > 0.62;
+  const slimeGone = state.anim.active && (
+    (state.anim.type === "kill" && state.anim.t > 0.62) ||
+    state.anim.type === "slime_drop"
+  );
   if (!slimeGone) drawHiBitSlime(ctx, enemyX, enemyY, now / 280, enemyHit);
+  if (giantSlime) {
+    ctx.save();
+    ctx.globalAlpha = giantSlime.alpha;
+    ctx.translate(giantSlime.x, giantSlime.y);
+    ctx.scale(giantSlime.sx, giantSlime.sy);
+    drawHiBitSlime(ctx, 0, 0, now / 180, false);
+    ctx.restore();
+  }
 
   // 9. 漂浮森林微光孢子粒子
   ctx.fillStyle = "rgba(255, 252, 224, 0.8)";
@@ -1024,8 +1096,8 @@ function triggerStageAnim(overrideAnimType = null, options = {}) {
     else if (animType === "heal") spendMp(MP_COST_HEAL);
   }
 
-  if (["attack", "heavy", "shoot", "magic"].includes(animType)) {
-    const dmg = animType === "heavy" ? 36 : 16;
+  if (["attack", "heavy", "shoot", "magic", "laser"].includes(animType)) {
+    const dmg = animType === "heavy" ? 36 : (animType === "laser" ? 24 : 16);
     state.anim.floatText = `-${dmg}`;
     state.anim.enemyHp = state.anim.enemyHp <= dmg ? state.enemyHpMax : state.anim.enemyHp - dmg;
   } else if (animType === "heal") {
@@ -1039,6 +1111,10 @@ function triggerStageAnim(overrideAnimType = null, options = {}) {
     state.anim.floatText = "-12";
     state.playerHp = Math.max(0, state.playerHp - 12);
     spendEnemyMp(10);
+  } else if (animType === "slime_drop") {
+    state.anim.floatText = "-25";
+    state.playerHp = Math.max(0, state.playerHp - 25);
+    spendEnemyMp(15);
   } else if (animType === "death") {
     state.anim.floatText = "K.O.";
     state.playerHp = 0;
@@ -1441,7 +1517,7 @@ function applyAiIntentLocal(rawText, options = {}) {
     state.mod = { pitch: 1.45, grit: 30, len: 1.10 };
     parseSummary = `✦ 已解析「${text}」：高频锯齿激光 + 快速上扬琶音，电子感拉满`;
     paramDetail = `Pitch 1.45x / 锯齿轮廓 / 快速琶音`;
-    animOverride = "shoot";
+    animOverride = "laser";
   } else if (t.includes("史莱姆") || t.includes("粘液") || t.includes("黏")) {
     state.baseParams = {
       wave: 3, baseFreq: 0.14, minFreq: 0,
@@ -1454,9 +1530,9 @@ function applyAiIntentLocal(rawText, options = {}) {
       phaser: -0.20, phaserSweep: 0, repeat: 0.25
     };
     state.mod = { pitch: 0.70, grit: 50, len: 1.30 };
-    parseSummary = `✦ 已解析「${text}」：低频黏稠下坠 + 相位器湿滑包裹`;
+    parseSummary = `✦ 已解析「${text}」：巨型史莱姆高空坠落 + 低频黏稠冲击`;
     paramDetail = `Pitch 0.70x / Grit 50% / 相位器`;
-    animOverride = "kill";
+    animOverride = "slime_drop";
   } else if (t.includes("沉") || t.includes("重") || t.includes("炸")) {
     state.baseParams.lpFilter = 0.50;
     state.baseParams.punch = 0.82;
