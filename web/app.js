@@ -196,7 +196,7 @@ function playCachedPCM(samples) {
 }
 
 /* ==========================================================================
-   3.1 RPG 彩蛋：原创方波序列合成
+   3.1 游戏彩蛋：原创方波序列合成
    ========================================================================== */
 function getJingleById(id) {
   return JINGLE_PRESETS.find(item => item.id === id) || null;
@@ -290,7 +290,7 @@ function playJingle(preset, text) {
   document.getElementById("aiPromptInput").value = text;
   syncAiClear();
   flashAiBanner(`✦ ${preset.tip}`);
-  document.getElementById("agentStep1").textContent = `策划 Agent：识别 RPG 彩蛋「${preset.label}」`;
+  document.getElementById("agentStep1").textContent = `策划 Agent：识别游戏彩蛋「${preset.label}」`;
   document.getElementById("agentStep2").textContent = `合成 Agent：${preset.notes.length} 音符方波序列 · 本地即时合成`;
   playCachedPCM(state.currentAudio.samples);
   triggerStageAnim(preset.anim || "powerup");
@@ -300,7 +300,7 @@ function restoreJingle(bound, ev, shouldPlay = true) {
   const preset = getJingleById(bound.jingleId);
   const notes = (preset && preset.notes) || (Array.isArray(bound.jingleNotes) ? bound.jingleNotes : null);
   if (!notes || !notes.length) return false;
-  setJingleState(preset || { id: bound.jingleId, label: bound.jingleLabel || "RPG 彩蛋" }, notes);
+  setJingleState(preset || { id: bound.jingleId, label: bound.jingleLabel || "游戏彩蛋" }, notes);
   state.seed = 0;
   state.variantNum = 1;
   state.mod = { pitch: 1.0, grit: 10, len: 1.0 };
@@ -1356,7 +1356,7 @@ function cacheTune(text, remote) {
 }
 
 /* 路演固定曲目：命中后只走本地配方，不再请求模型精调，保证现场听感稳定。 */
-const FIXED_DEMO_PROMPTS = new Set(["赛博激光剑", "史莱姆粘液"]);
+const FIXED_DEMO_PROMPTS = new Set(["赛博激光", "巨大史莱姆"]);
 
 const ACTION_KEYWORDS = [
   ["coin", ["金币", "硬币", "钱币", "拾取", "叮当"]],
@@ -1767,7 +1767,7 @@ function updateStatusPill() {
     : !bound.jingleId && bound.seed === state.seed);
   const pill = document.getElementById("bindStatusBadge");
   pill.className = `status-pill ${matchesSaved ? "bound" : "draft"}`;
-  pill.textContent = matchesSaved ? "已选用" : (state.jingleId ? "RPG 彩蛋" : `试听变体 #${state.variantNum}`);
+  pill.textContent = matchesSaved ? "已选用" : (state.jingleId ? "游戏彩蛋" : `试听变体 #${state.variantNum}`);
 
   const bindBtn = document.getElementById("bindEventBtn");
   if (bindBtn) {
@@ -1877,7 +1877,7 @@ function handleAiApply() {
   const input = document.getElementById("aiPromptInput");
   const text = input.value.trim();
   if (!text) {
-    flashAiBanner("✦ 先输入一句听感，例如「重剑破甲」或「赛博激光剑」");
+    flashAiBanner("✦ 先输入一句听感，例如「重剑破甲」或「赛博激光」");
     input.focus();
     return;
   }
@@ -2167,7 +2167,7 @@ function collectExportItems() {
       const recipe = {
         kind: "jingle",
         jingleId,
-        label: (preset && preset.label) || (bound && bound.jingleLabel) || "RPG 彩蛋",
+        label: (preset && preset.label) || (bound && bound.jingleLabel) || "游戏彩蛋",
         notes
       };
       return { id, label: ev.label, group: group.label, recipe, audio: synthesizeJingle(notes) };
@@ -2243,7 +2243,7 @@ function buildReadme(manifest) {
     "  4. 代码里调用 GetComponent<GamesoAudio>().Play(\"attack\") 即可。",
     "",
     "为什么能复现",
-    "  普通音效由 mapping.json 里的 params + mod + seed 决定；RPG 彩蛋由 jingle_id + notes 决定。",
+    "  普通音效由 mapping.json 里的 params + mod + seed 决定；游戏彩蛋由 jingle_id + notes 决定。",
     "  同一组数据在 Gameso 里重跑，得到同一条波形。",
     ""
   ].join("\n");
@@ -2254,7 +2254,7 @@ function buildLicense() {
     "Gameso 游声 音效包授权说明",
     "======================",
     "",
-    "本包内 WAV 由 Gameso 程序化合成引擎在本地生成；常规音效基于 jsfxr（UNLICENSE，等同公有领域），RPG 彩蛋使用本地方波序列合成器。",
+    "本包内 WAV 由 Gameso 程序化合成引擎在本地生成；常规音效基于 jsfxr（UNLICENSE，等同公有领域），游戏彩蛋使用本地方波序列合成器。",
     "随包发布的音频按 CC0 1.0 提供给购买者：可商用、可修改、可再分发，无需署名。",
     "",
     "包内不含第三方采样素材，也不含 AI 生成音乐的版权链路。",
