@@ -239,14 +239,17 @@ function synthesizeJingle(notes) {
     const len = Math.max(1, Math.floor(note.dur * BASE_RATE));
     const attack = Math.max(1, Math.floor(0.004 * BASE_RATE));
     const release = Math.max(1, Math.floor(Math.min(0.05, note.dur * 0.45) * BASE_RATE));
+    // duty 决定音色：0.5 是空心圆润，0.25 是明亮干脆，0.125 是细薄尖锐
+    const duty = Number.isFinite(note.duty) ? Math.min(0.5, Math.max(0.05, note.duty)) : 0.5;
+    const vol = Number.isFinite(note.vol) ? Math.min(1, Math.max(0.1, note.vol)) : 1;
     for (let i = 0; i < len && offset + i < totalSamples; i++) {
       const phase = ((i / BASE_RATE) * note.freq) % 1;
-      const square = phase < 0.5 ? 1 : -1;
+      const square = phase < duty ? 1 : -1;
       let env = 1;
       if (i < attack) env = i / attack;
       else if (i > len - release) env = Math.max(0, (len - i) / release);
       env *= 1 - 0.12 * (i / len);
-      buffer[offset + i] = square * env;
+      buffer[offset + i] = square * env * vol;
     }
     offset += len;
   }
@@ -1359,30 +1362,40 @@ function cacheTune(text, remote) {
 const FIXED_DEMO_PROMPTS = new Set(["赛博激光", "巨大史莱姆"]);
 
 const ACTION_KEYWORDS = [
-  ["coin", ["金币", "硬币", "钱币", "拾取", "叮当"]],
-  ["kill", ["击杀", "击败", "秒杀", "怪物死", "敌人消失"]],
-  ["death", ["阵亡", "死亡", "倒下", "团灭"]],
-  ["footstep", ["脚步", "跑步", "奔跑", "走路"]],
-  ["ui", ["按钮", "确认音", "界面音", "菜单音", "点击音"]],
-  ["heal", ["治疗", "回血", "圣光"]],
-  ["powerup", ["升级", "开箱", "强化"]],
-  ["jump", ["跳跃", "跳起", "二段跳"]],
-  ["land", ["落地", "着地"]],
-  ["dash", ["冲刺", "闪避"]],
-  ["hurt", ["受伤", "受击", "被砍"]],
-  ["magic", ["魔法", "奥术", "施法", "法术"]],
-  ["block", ["格挡", "盾", "弹反", "招架"]],
-  ["shoot", ["射击", "射箭", "箭矢", "远程"]],
-  ["heavy", ["重击", "爆炸", "重剑", "破甲", "轰"]],
-  ["attack", ["攻击", "挥砍", "刀锋"]]
+  ["coin", ["金币", "硬币", "钱币", "拾取", "叮当", "银币", "掉钱"]],
+  ["kill", ["击杀", "击败", "秒杀", "怪物死", "敌人消失", "消灭"]],
+  ["death", ["阵亡", "死亡", "倒下", "团灭", "倒地", "去世"]],
+  ["footstep", ["脚步", "跑步", "奔跑", "走路", "足音"]],
+  ["ui", ["按钮", "确认音", "界面音", "菜单音", "点击音", "提示音"]],
+  ["heal", ["治疗", "回血", "加血", "补血", "圣光", "复活", "重生", "复苏", "恢复", "回春", "痊愈", "满血"]],
+  ["powerup", ["升级", "开箱", "强化", "变身", "进阶"]],
+  ["jump", ["跳跃", "跳起", "二段跳", "起跳"]],
+  ["land", ["落地", "着地", "着陆"]],
+  ["dash", ["冲刺", "闪避", "翻滚", "突进"]],
+  ["hurt", ["受伤", "受击", "被砍", "挨打", "掉血", "被打"]],
+  ["magic", ["魔法", "奥术", "施法", "法术", "咒术", "元素"]],
+  ["block", ["格挡", "盾", "弹反", "招架", "挡住", "防御"]],
+  ["shoot", ["射击", "射箭", "箭矢", "远程", "子弹", "开枪"]],
+  ["heavy", ["重击", "爆炸", "重剑", "破甲", "轰", "爆裂", "碎裂"]],
+  ["attack", ["攻击", "挥砍", "刀锋", "斩击", "劈砍"]]
 ];
 
 function detectLocalAction(text) {
+  // 取命中最长的那个关键词，而不是按表顺序先命中先返回。
+  // 这样「治疗攻击」会归到治疗，「金币拾取」不会被「拾取」以外的短词抢走。
   const lower = String(text || "").toLowerCase();
+  let hitId = null;
+  let hitLen = 0;
   for (const [id, words] of ACTION_KEYWORDS) {
-    if (words.some(word => lower.includes(word))) return id;
+    for (const word of words) {
+      const key = String(word).toLowerCase();
+      if (key && lower.includes(key) && key.length > hitLen) {
+        hitId = id;
+        hitLen = key.length;
+      }
+    }
   }
-  return null;
+  return hitId;
 }
 
 function switchActionForTuning(targetId) {
