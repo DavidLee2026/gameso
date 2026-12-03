@@ -1510,7 +1510,7 @@ function applyAiIntentLocal(rawText, options = {}) {
     };
     state.mod = { pitch: 0.65, grit: 95, len: 1.30 };
     parseSummary = `✦ 已解析「${text}」：低频重劈冲击 + 金属破甲瞬态碎裂`;
-    paramDetail = `Pitch 0.65x / Grit 95% / Len 1.30x + 相位器`;
+    paramDetail = axisSummary("相位器");
     animOverride = "heavy";
   } else if (t.includes("赛博") || t.includes("激光") || t.includes("电子")) {
     state.baseParams = {
@@ -1525,7 +1525,7 @@ function applyAiIntentLocal(rawText, options = {}) {
     };
     state.mod = { pitch: 1.45, grit: 30, len: 1.10 };
     parseSummary = `✦ 已解析「${text}」：高频锯齿激光 + 快速上扬琶音，电子感拉满`;
-    paramDetail = `Pitch 1.45x / 锯齿轮廓 / 快速琶音`;
+    paramDetail = axisSummary("锯齿轮廓 · 快速琶音");
     animOverride = "laser";
   } else if (t.includes("史莱姆") || t.includes("粘液") || t.includes("黏")) {
     state.baseParams = {
@@ -1540,14 +1540,14 @@ function applyAiIntentLocal(rawText, options = {}) {
     };
     state.mod = { pitch: 0.70, grit: 50, len: 1.30 };
     parseSummary = `✦ 已解析「${text}」：巨型史莱姆高空坠落 + 低频黏稠冲击`;
-    paramDetail = `Pitch 0.70x / Grit 50% / 相位器`;
+    paramDetail = axisSummary("相位器");
     animOverride = "slime_drop";
   } else if (t.includes("沉") || t.includes("重") || t.includes("炸")) {
     state.baseParams.lpFilter = 0.50;
     state.baseParams.punch = 0.82;
     state.mod = { pitch: 0.65, grit: 90, len: 1.35 };
     parseSummary = `✦ 已解析「${text}」：压低音高重心 + 加强低通厚重冲击`;
-    paramDetail = `Pitch 0.65x / Grit 90% / Len 1.35x`;
+    paramDetail = axisSummary("低通厚重");
     animOverride = "heavy";
   } else if (t.includes("脆") || t.includes("亮") || t.includes("金币")) {
     state.baseParams.wave = 0;
@@ -1556,25 +1556,25 @@ function applyAiIntentLocal(rawText, options = {}) {
     state.baseParams.arpSpeed = 0.66;
     state.mod = { pitch: 1.35, grit: 25, len: 0.90 };
     parseSummary = `✦ 已解析「${text}」：拉高泛音明度 + 二段清脆上行琶音`;
-    paramDetail = `Pitch 1.35x / Grit 25% / 高通提亮`;
+    paramDetail = axisSummary("高通提亮");
   } else if (t.includes("复古") || t.includes("8-bit") || t.includes("8bit") || t.includes("8")) {
     state.baseParams.wave = 0;
     state.baseParams.duty = 0.25;
     state.baseParams.lpFilter = 1.0;
     state.mod = { pitch: 1.05, grit: 45, len: 0.95 };
     parseSummary = `✦ 已解析「${text}」：切换纯正 25% 占空比 NES 复古方波`;
-    paramDetail = `Square 25% Duty / Pitch 1.05x`;
+    paramDetail = axisSummary("25% 占空比方波");
   } else if (t.includes("短") || t.includes("利落") || t.includes("快")) {
     state.mod.len = 0.55;
     state.baseParams.decay = Math.min(state.baseParams.decay, 0.14);
     parseSummary = `✦ 已解析「${text}」：大幅收紧尾音衰减，保留瞬态爆发`;
-    paramDetail = `Len 0.55x / 瞬态裁剪`;
+    paramDetail = axisSummary("瞬态裁剪");
   } else {
     state.baseParams.phaser = 0.22;
     state.mod.pitch = +(0.85 + localRandom() * 0.4).toFixed(2);
     state.mod.grit = Math.round(40 + localRandom() * 45);
     parseSummary = `✦ 已解析「${text}」：AI 语义映射到当前动作声学变体`;
-    paramDetail = `Pitch ${state.mod.pitch}x / Grit ${state.mod.grit}%`;
+    paramDetail = axisSummary();
   }
 
   state.seed = deterministic ? seedBase : Math.floor(1000 + Math.random() * 8999);
@@ -1779,21 +1779,78 @@ function updateStatusPill() {
   if (unbindBtn) unbindBtn.hidden = !bound;
 }
 
-function syncSliders() {
-  document.getElementById("sliderPitch").value = state.mod.pitch;
-  document.getElementById("valPitch").textContent = `${state.mod.pitch.toFixed(2)}x`;
-  document.getElementById("sliderGrit").value = state.mod.grit;
-  document.getElementById("valGrit").textContent = `${state.mod.grit}%`;
-  document.getElementById("sliderLen").value = state.mod.len;
-  document.getElementById("valLen").textContent = `${state.mod.len.toFixed(2)}x`;
+/* 三个滑块显示的是这条声音的实际特征，不是相对配方的倍率。
+   ------------------------------------------------------------------
+   配方本身（baseFreq、punch、滤波、sustain 与 decay）决定滑块落点，
+   所以换个动作滑块就该跟着走。拖动滑块时按同一条公式反推回调制值，
+   声音仍旧由 baseParams 加 mod 合成，音色逻辑一行都没改。
+   基准值取 16 条动作的中位区间，让多数动作落在 1.00x 附近。 */
+const AXIS_REF_FREQ = 0.35;
+const AXIS_REF_DUR = 0.30;
+const AXIS_PITCH_MIN = 0.17, AXIS_PITCH_MAX = 2.71;
+const AXIS_LEN_MIN = 0.25, AXIS_LEN_MAX = 3.50;
+// 调制值不对外显示，范围放宽到足以让每个动作都能拖满整条轨道，
+// 否则软动作的音高、安静动作的颗粒会在半途停住，手感像坏了。
+const MOD_PITCH_MIN = 0.05, MOD_PITCH_MAX = 16;
+const MOD_GRIT_MIN = -45, MOD_GRIT_MAX = 900;
+const MOD_LEN_MIN = 0.10, MOD_LEN_MAX = 12;
+
+function clampNum(value, lo, hi) {
+  return Math.min(hi, Math.max(lo, value));
 }
 
-["Pitch", "Grit", "Len"].forEach(k => {
-  const el = document.getElementById(`slider${k}`);
+function axisOf(base, mod) {
+  const freq = clampNum(base.baseFreq * mod.pitch, 0.06, 0.95);
+  const punch = clampNum(base.punch * (0.5 + mod.grit / 100), 0, 0.95);
+  const dur = Math.max(0.01, base.sustain * mod.len) + Math.max(0.06, base.decay * mod.len);
+  return {
+    pitch: clampNum(freq / AXIS_REF_FREQ, AXIS_PITCH_MIN, AXIS_PITCH_MAX),
+    grit: Math.round(clampNum(punch / 0.95 * 100, 0, 100)),
+    len: clampNum(dur / AXIS_REF_DUR, AXIS_LEN_MIN, AXIS_LEN_MAX)
+  };
+}
+
+function modFromAxis(axis, base, current) {
+  const pitch = clampNum((axis.pitch * AXIS_REF_FREQ) / Math.max(0.02, base.baseFreq), MOD_PITCH_MIN, MOD_PITCH_MAX);
+  const grit = base.punch > 0.01
+    ? clampNum(100 * ((axis.grit / 100) * 0.95 / base.punch - 0.5), MOD_GRIT_MIN, MOD_GRIT_MAX)
+    : current.grit;
+  const baseDur = Math.max(0.01, base.sustain) + Math.max(0.06, base.decay);
+  const len = clampNum((axis.len * AXIS_REF_DUR) / baseDur, MOD_LEN_MIN, MOD_LEN_MAX);
+  return { pitch, grit, len };
+}
+
+function axisSummary(suffix) {
+  if (!state.baseParams) return suffix || "";
+  const a = axisOf(state.baseParams, state.mod);
+  const head = `音高 ${a.pitch.toFixed(2)}x · 颗粒 ${a.grit}% · 时长 ${a.len.toFixed(2)}x`;
+  return suffix ? `${head} · ${suffix}` : head;
+}
+
+function syncSliders() {
+  if (!state.baseParams) return;
+  const a = axisOf(state.baseParams, state.mod);
+  document.getElementById("sliderPitch").value = a.pitch.toFixed(2);
+  document.getElementById("valPitch").textContent = `${a.pitch.toFixed(2)}x`;
+  document.getElementById("sliderGrit").value = a.grit;
+  document.getElementById("valGrit").textContent = `${a.grit}%`;
+  document.getElementById("sliderLen").value = a.len.toFixed(2);
+  document.getElementById("valLen").textContent = `${a.len.toFixed(2)}x`;
+}
+
+[["Pitch", "pitch"], ["Grit", "grit"], ["Len", "len"]].forEach(([key, field]) => {
+  const el = document.getElementById(`slider${key}`);
   el.oninput = () => {
-    state.mod.pitch = Number(document.getElementById("sliderPitch").value);
-    state.mod.grit = Number(document.getElementById("sliderGrit").value);
-    state.mod.len = Number(document.getElementById("sliderLen").value);
+    if (!state.baseParams) return;
+    const axis = {
+      pitch: Number(document.getElementById("sliderPitch").value),
+      grit: Number(document.getElementById("sliderGrit").value),
+      len: Number(document.getElementById("sliderLen").value)
+    };
+    // 只改写被拖动的那一个轴，另外两个保持原值，
+    // 否则每次拖动都要经过一轮取整反推，数值会慢慢漂移。
+    const next = modFromAxis(axis, state.baseParams, state.mod);
+    state.mod = { ...state.mod, [field]: next[field] };
     syncSliders();
   };
   el.onchange = () => synthesizeAndPlay(null, null, { spendMp: false });
@@ -1913,14 +1970,32 @@ const ICON_FILE = '<svg width="18" height="18" viewBox="0 0 18 18" shape-renderi
 const ICON_CHIP = '<svg width="18" height="18" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="2" width="14" height="14" fill="#4B8B6F"/><rect x="3" y="3" width="12" height="12" fill="#FCFBF7"/><rect x="5" y="6" width="2" height="6" fill="#4B8B6F"/><rect x="8" y="5" width="2" height="8" fill="#32644E"/><rect x="11" y="6" width="2" height="6" fill="#4B8B6F"/></svg>';
 const ICON_SHIELD = '<svg width="18" height="18" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="1" width="14" height="9" fill="#4B8B6F"/><rect x="4" y="10" width="10" height="3" fill="#4B8B6F"/><rect x="6" y="13" width="6" height="2" fill="#32644E"/><rect x="8" y="15" width="2" height="2" fill="#32644E"/></svg>';
 
+/* 打包体积直接算真实值，不再按当前试听那一条的时长估。
+   16 条动作长短差三十倍，拿一条乘 16 会差出两倍多。
+   实测 16 条打包只花五十毫秒，这个价买准数很划算。 */
+let exportSizeToken = 0;
+
+async function refreshExportSize() {
+  const el = document.getElementById("estTotalKb");
+  if (!el) return;
+  const token = ++exportSizeToken;
+  // 已经有数就先留着，算完再替换，避免每次打开弹窗闪一下「计算中」
+  if (!/[0-9]/.test(el.textContent)) el.textContent = "计算中…";
+  try {
+    const { blob, count } = await buildExportZip();
+    if (token !== exportSizeToken) return;   // 期间选择或格式又变了，丢弃这次结果
+    el.textContent = `${(blob.size / 1024).toFixed(1)} kB（${count} 条 WAV 打包后）`;
+  } catch (err) {
+    if (token !== exportSizeToken) return;
+    el.textContent = "算不出来，点下载看实际大小";
+  }
+}
+
 function refreshExportPreview() {
   const keys = Object.keys(state.boundMap);
   const count = keys.length || 1;
   const { rate, bit } = state.exportSpec;
-  const avgDur = state.currentAudio ? state.currentAudio.duration : 0.25;
-  const estTotalKb = ((44 + avgDur * rate * (bit / 8)) * count / 1024).toFixed(1);
-
-  document.getElementById("estTotalKb").textContent = `${estTotalKb} kB (${count} 个 WAV)`;
+  refreshExportSize();
   document.getElementById("estUseCase").textContent =
     (bit === 8 || rate <= 11025) ? "微信小游戏 / H5 极小包 / 复古掌机" : "Unity / Godot / 桌面端";
   const payBtn = document.getElementById("payAndDownloadBtn");
@@ -1989,6 +2064,22 @@ const PAY_API_BASE = window.GAMESO_PAY_API
     : "http://127.0.0.1:8787");
 
 let payPollTimer = null;
+
+/* 展示版开关：site-config.js 里 exportEnabled 写成 false 时，
+   页面不出现任何导出与付费入口，付款二维码一并收起。
+   缺省是开启，只有显式写 false 才关闭，改回来不用动别处代码。 */
+const EXPORT_ENABLED = !(window.GAMESO_SITE_CONFIG && window.GAMESO_SITE_CONFIG.exportEnabled === false);
+
+function applyDisplayMode() {
+  if (EXPORT_ENABLED) return;
+  ["openExportBtn", "earlyBirdBtn", "downloadSingleWavBtn", "payAndDownloadBtn", "payQr", "payLinkBtn", "recheckBtn"]
+    .forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = "none";
+    });
+  const payPanel = document.getElementById("payPanel");
+  if (payPanel) payPanel.style.display = "none";
+}
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -2269,6 +2360,7 @@ function exportNeedsPayment() {
 }
 
 async function downloadPack(isFree = false) {
+  if (!EXPORT_ENABLED) return;
   if (!isFree) setLicensed(true);
   stopPayPolling();
   document.getElementById("payLinkBtn").style.display = "none";
@@ -2284,7 +2376,7 @@ async function downloadPack(isFree = false) {
     const { blob, count } = await buildExportZip();
     const spec = state.exportSpec;
     triggerDownload(blob, `gameso_sfx_pack_${count}events_${spec.rate / 1000}k_${spec.bit}bit.zip`);
-    setPayStatus(`已生成 ZIP（${count} 条音效 / ${(blob.size / 1024).toFixed(0)} kB），下载已开始。`);
+    setPayStatus(`已生成 ZIP（${count} 条音效 / ${(blob.size / 1024).toFixed(1)} kB），下载已开始。`);
   } catch (err) {
     setPayStatus(`打包失败：${err.message}`, true);
   }
@@ -2346,6 +2438,7 @@ async function recheckEntitlement(silent) {
 }
 
 async function handlePayAndDownload() {
+  if (!EXPORT_ENABLED) return;
   const btn = document.getElementById("payAndDownloadBtn");
 
   if (!exportNeedsPayment()) {
@@ -2646,6 +2739,7 @@ document.addEventListener("keydown", e => {
 
 document.getElementById("recheckBtn").onclick = () => recheckEntitlement(false);
 document.getElementById("openExportBtn").onclick = () => {
+  if (!EXPORT_ENABLED) return;
   resetPayPanel();
   refreshExportPreview();
   document.getElementById("exportModal").classList.add("open");
@@ -2657,6 +2751,8 @@ document.getElementById("closeModalBtn").onclick = () => {
 document.getElementById("payAndDownloadBtn").onclick = handlePayAndDownload;
 
 window.__gameso = { buildExportZip, requestAccess, downloadPack };
+
+applyDisplayMode();
 
 // 初始化
 const initialEvent = findEvent(state.selectedEventId);
