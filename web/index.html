@@ -159,6 +159,7 @@
           </div>
           <button class="btn btn-primary btn-sm" id="aiApplyBtn">调音</button>
         </div>
+        <div class="prompt-history" id="promptHistory" hidden></div>
         <div class="vibe-chips" id="vibeChips"></div>
         <div class="ai-parse-banner" id="aiParseBanner">
           ✦ 当前默认配方：步进噪波 + 下坠方波（试试「赛博激光」与「巨大史莱姆」的反差）
@@ -204,10 +205,11 @@
       </div>
 
       <div class="bind-footer">
-        <button class="btn btn-bind btn-full" id="bindEventBtn">
-          ✓ 选用当前音效
-        </button>
-        <button type="button" class="unbind-link" id="unbindEventBtn" hidden>取消选用这一条</button>
+        <button class="btn btn-bind btn-full" id="bindEventBtn">✓ 选用当前音效</button>
+        <p class="bind-hint">
+          <span id="bindHintText">保存当前音效，导出时一并打包，之后点这个动作会原样回放</span>
+          <button type="button" class="unbind-link" id="unbindEventBtn" hidden>取消选用</button>
+        </p>
       </div>
     </section>
 

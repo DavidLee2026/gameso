@@ -1196,13 +1196,14 @@ function rollNewSoundForEvent(eventId, isSameClick, options = {}) {
   const bound = state.boundMap[eventId];
   state.selectedEventId = eventId;
 
-  if (bound && !isSameClick && bound.jingleId) {
+  // 已保存的动作一律回放那条，不再随机；想换新声音走「换一条」或按 R。
+  if (bound && !options.forceNew && bound.jingleId) {
     restoreJingle(bound, ev, options.play !== false);
     return;
   }
   clearJingleState();
 
-  if (bound && !isSameClick) {
+  if (bound && !options.forceNew) {
     state.baseParams = { ...bound.baseParams };
     state.mod = { ...bound.mod };
     state.seed = bound.seed;
@@ -1215,9 +1216,9 @@ function rollNewSoundForEvent(eventId, isSameClick, options = {}) {
   }
 
   document.getElementById("currentEventTitle").textContent = ev.label;
-  document.getElementById("aiParseBanner").textContent = bound && !isSameClick
-    ? `✦ 已恢复「${ev.label}」选用的那条：${ev.recipeDesc}`
-    : `✦ 当前动作配方：${ev.recipeDesc}`;
+  document.getElementById("aiParseBanner").textContent = bound && !options.forceNew
+    ? `✦ 已回放「${ev.label}」保存的那条：${ev.recipeDesc}`
+    : `✦ 当前动作配方：${ev.recipeDesc}（换一条或按 R 出新变体）`;
   renderVibeChips(ev.vibes);
   syncSliders(); updateStatusPill(); renderEventTree();
   if (options.play !== false) synthesizeAndPlay();
@@ -1449,6 +1450,7 @@ function applyRemoteTune(text, remote) {
 async function applyAiIntent(rawText) {
   const text = String(rawText || "").trim();
   if (!text) return;
+  pushPromptHistory(text);
   cancelPendingTune();
 
   const jingle = detectJingle(text);
@@ -1784,8 +1786,14 @@ function updateStatusPill() {
 
   const bindBtn = document.getElementById("bindEventBtn");
   if (bindBtn) {
-    bindBtn.textContent = matchesSaved ? "✓ 已选用" : "✓ 选用当前音效";
+    bindBtn.textContent = matchesSaved ? "✓ 已保存当前音效" : "✓ 选用当前音效";
     bindBtn.classList.toggle("is-bound", matchesSaved);
+  }
+  const bindHintText = document.getElementById("bindHintText");
+  if (bindHintText) {
+    bindHintText.textContent = matchesSaved
+      ? "已保存，导出时一并打包，再点这个动作会原样回放"
+      : "保存当前音效，导出时一并打包，之后点这个动作会原样回放";
   }
 
   const unbindBtn = document.getElementById("unbindEventBtn");
@@ -1897,6 +1905,65 @@ function handleAiApply() {
   applyAiIntent(text);
 }
 
+
+/* 最近用过的调音词。像「火焰魔法」「冰魔法」这种要逐条试的表达，
+   调完一次就被清空很难找回来，这里存最近 6 条，点一下就重新应用。 */
+const PROMPT_HISTORY_KEY = "gameso_prompt_history_v1";
+const PROMPT_HISTORY_MAX = 6;
+let promptHistory = [];
+
+function loadPromptHistory() {
+  try {
+    const raw = localStorage.getItem(PROMPT_HISTORY_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    promptHistory = Array.isArray(list)
+      ? list.filter(item => typeof item === "string" && item.trim()).slice(0, PROMPT_HISTORY_MAX)
+      : [];
+  } catch (err) {
+    promptHistory = [];
+  }
+}
+
+function savePromptHistory() {
+  try { localStorage.setItem(PROMPT_HISTORY_KEY, JSON.stringify(promptHistory)); } catch (err) {}
+}
+
+function pushPromptHistory(text) {
+  const value = String(text || "").trim();
+  if (!value) return;
+  promptHistory = [value, ...promptHistory.filter(item => item !== value)].slice(0, PROMPT_HISTORY_MAX);
+  savePromptHistory();
+  renderPromptHistory();
+}
+
+function renderPromptHistory() {
+  const box = document.getElementById("promptHistory");
+  if (!box) return;
+  box.textContent = "";
+  if (!promptHistory.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const label = document.createElement("span");
+  label.className = "history-label";
+  label.textContent = "最近";
+  box.appendChild(label);
+  promptHistory.forEach(text => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.textContent = text;
+    chip.title = `重新应用「${text}」`;
+    chip.onclick = () => {
+      const input = document.getElementById("aiPromptInput");
+      input.value = text;
+      syncAiClear();
+      handleAiApply();
+    };
+    box.appendChild(chip);
+  });
+}
+
+loadPromptHistory();
+renderPromptHistory();
+
 document.getElementById("aiApplyBtn").onclick = handleAiApply;
 document.getElementById("aiPromptInput").onkeydown = e => {
   if (e.key === "Enter") handleAiApply();
@@ -1917,7 +1984,7 @@ document.getElementById("scopeSeedText").onclick = async () => {
   }
 };
 
-document.getElementById("rerollActionBtn").onclick = () => rollNewSoundForEvent(state.selectedEventId, true);
+document.getElementById("rerollActionBtn").onclick = () => rollNewSoundForEvent(state.selectedEventId, true, { forceNew: true });
 document.getElementById("stageWrapper").onclick = () => rollNewSoundForEvent(state.selectedEventId, true);
 document.getElementById("replaySameBtn").onclick = replayCurrentSound;
 document.getElementById("waveformCanvas").onclick = replayCurrentSound;
@@ -2746,7 +2813,7 @@ document.addEventListener("keydown", e => {
     replayCurrentSound();
   } else if (e.key === "r" || e.key === "R") {
     e.preventDefault();
-    rollNewSoundForEvent(state.selectedEventId, true);
+    rollNewSoundForEvent(state.selectedEventId, true, { forceNew: true });
   }
 });
 

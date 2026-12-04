@@ -181,7 +181,7 @@ body {
 .panel-header {
   flex-shrink: 0;
   display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 12px; padding-bottom: 8px;
+  margin-bottom: 6px; padding-bottom: 5px;
   border-bottom: 2px dashed var(--bg-subtle);
 }
 
@@ -394,7 +394,7 @@ body {
 /* ========== Right Panel: AI Director ========== */
 .ai-box {
   background: #F1F6F2; border: 2px solid var(--primary);
-  border-radius: 5px; padding: 8px; margin-bottom: 8px; flex-shrink: 0;
+  border-radius: 5px; padding: 6px; margin-bottom: 5px; flex-shrink: 0;
 }
 
 .ai-row { display: flex; gap: 6px; margin-bottom: 6px; }
@@ -431,7 +431,11 @@ body {
   background: var(--on-dark);
   border: 1.5px dashed var(--primary);
   border-radius: 4px;
-  padding: 5px 7px;
+  padding: 4px 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   font-size: 11px;
   color: var(--primary-dark);
   font-weight: 600;
@@ -445,8 +449,8 @@ body {
 .ai-parse-banner.flash { background: #D3EEDC; }
 
 .knob-section {
-  display: flex; flex-direction: column; gap: 5px;
-  margin-bottom: 8px; flex-shrink: 0;
+  display: flex; flex-direction: column; gap: 3px;
+  margin-bottom: 4px; flex-shrink: 0;
 }
 
 .knob-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 1px; }
@@ -468,7 +472,7 @@ input[type="range"]::-webkit-slider-thumb {
   flex: 0 0 108px; height: 108px;
   overflow-y: auto; overflow-x: hidden;
   background: var(--bg-subtle); border: 2px solid var(--border-mid);
-  border-radius: 5px; padding: 8px 10px; margin-bottom: 8px;
+  border-radius: 5px; padding: 8px 10px; margin-bottom: 4px;
   display: flex; flex-direction: column; justify-content: flex-start; gap: 5px;
 }
 
@@ -888,3 +892,46 @@ body.has-modal { overflow: hidden; }
   gap: 8px;
   flex-shrink: 0;
 }
+
+/* 主按钮加大：这是整页最重要的一步动作 */
+.bind-footer .btn-bind {
+  height: 46px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.bind-hint {
+  margin-top: 2px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  flex-wrap: wrap;
+  font-family: var(--font-ui);
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+  text-align: center;
+}
+.bind-hint .unbind-link { font-size: 10px; }
+
+/* 最近用过的调音词，点一下重新应用 */
+.prompt-history {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 4px;
+  margin-bottom: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.prompt-history::-webkit-scrollbar { display: none; }
+.prompt-history button { flex: 0 0 auto; }
+.prompt-history .history-label {
+  font-family: var(--font-mono); font-size: 9.5px;
+  color: var(--ink-muted); letter-spacing: 0.3px;
+}
+.prompt-history button {
+  height: 20px; padding: 0 7px;
+  background: var(--on-dark);
+  border: 1.5px dashed var(--primary-border); border-radius: 10px;
+  font-family: var(--font-ui); font-size: 10.5px;
+  color: var(--primary-dark); cursor: pointer;
+  max-width: 104px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.prompt-history button:hover { background: var(--primary-light); border-style: solid; }
